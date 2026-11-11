@@ -4,7 +4,7 @@ import com.parkease.model.Transaction;
 import com.parkease.model.TransactionStatus;
 import com.parkease.model.VehicleType;
 
-import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
@@ -28,28 +28,23 @@ public class StatisticsService {
     private final SlotAllocator slotAllocator;
     private final Supplier<List<Transaction>> allTransactionsSupplier;
 
-    /** Menggunakan allocator dan sumber snapshot transaksi terbaru, tanpa cache. */
     public StatisticsService(SlotAllocator slotAllocator, Supplier<List<Transaction>> allTransactionsSupplier) {
         this.slotAllocator = Objects.requireNonNull(slotAllocator, "SlotAllocator tidak boleh null");
         this.allTransactionsSupplier = Objects.requireNonNull(allTransactionsSupplier, "allTransactionsSupplier tidak boleh null");
     }
 
-    /** Mengembalikan kapasitas seluruh slot. */
     public int totalSlots() {
         return slotAllocator.total();
     }
 
-    /** Mengembalikan jumlah slot kosong saat ini. */
     public int freeSlots() {
         return slotAllocator.free();
     }
 
-    /** Mengembalikan jumlah slot terisi saat ini. */
     public int usedSlots() {
         return slotAllocator.used();
     }
 
-    /** Menjumlahkan pendapatan Rupiah transaksi DONE saja. */
     public long totalRevenue() {
         List<Transaction> transactions = allTransactionsSupplier.get();
         if (transactions == null || transactions.isEmpty()) {
@@ -65,22 +60,19 @@ public class StatisticsService {
         return revenue;
     }
 
-    /**
-     * Rata-rata durasi DONE dalam menit utuh, dibulatkan ke bawah setelah dirata-ratakan.
-     * Mengembalikan nol jika belum ada DONE; tidak bergantung pada waktu sistem.
-     */
     public long averageDurationMinutes() {
         List<Transaction> transactions = allTransactionsSupplier.get();
         if (transactions == null || transactions.isEmpty()) {
             return 0L;
         }
 
-        long totalSeconds = 0L;
+        long totalMinutes = 0L;
         long doneCount = 0L;
+        LocalDateTime now = LocalDateTime.now();
 
         for (Transaction t : transactions) {
             if (t.getStatus() == TransactionStatus.DONE) {
-                totalSeconds += Duration.between(t.getEntryTime(), t.getExitTime()).getSeconds();
+                totalMinutes += t.getDuration(now).toMinutes();
                 doneCount++;
             }
         }
@@ -88,10 +80,9 @@ public class StatisticsService {
         if (doneCount == 0L) {
             return 0L;
         }
-        return totalSeconds / doneCount / 60;
+        return totalMinutes / doneCount;
     }
 
-    /** Menghitung transaksi DONE saja. */
     public int completedCount() {
         List<Transaction> transactions = allTransactionsSupplier.get();
         if (transactions == null || transactions.isEmpty()) {
@@ -107,7 +98,6 @@ public class StatisticsService {
         return count;
     }
 
-    /** Mengembalikan snapshot read-only jumlah ACTIVE dan DONE untuk setiap jenis. */
     public Map<VehicleType, Integer> countByType() {
         Map<VehicleType, Integer> map = new EnumMap<>(VehicleType.class);
         for (VehicleType type : VehicleType.values()) {

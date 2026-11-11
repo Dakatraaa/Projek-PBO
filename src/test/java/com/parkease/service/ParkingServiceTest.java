@@ -10,6 +10,7 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -267,6 +268,141 @@ class ParkingServiceTest {
             start.countDown();
             workers.shutdownNow();
         }
+    }
+
+    @Test
+    void failedCheckInPreservesEarlierHistorySlotsAndNextId() throws Exception {
+        service.checkIn("B1AA", VehicleType.MOBIL);
+        service.checkOut("B1AA", 5000L);
+        service.checkIn("B2AA", VehicleType.MOTOR);
+        List<Transaction> history = service.getHistory();
+        List<ParkingSlot> beforeSlots = service.getAllSlots();
+        int beforeEvents = events.get();
+        store.failSave = true;
+        assertThrows(ParkingException.class, () -> service.checkIn("B3AA", VehicleType.TRUK));
+        assertEquals(history, service.getHistory());
+        assertEquals(history, store.saved);
+        assertEquals(beforeSlots, service.getAllSlots());
+        assertEquals(beforeEvents, events.get());
+        store.failSave = false;
+        assertEquals("TRX-00003", service.checkIn("B3AA", VehicleType.TRUK).getId());
+    }
+
+    @Test
+    void failedCheckoutCanBeRetriedAndListenerSeesPersistedDoneWithReleasedSlot() throws Exception {
+        Transaction active = service.checkIn("B1AA", VehicleType.MOBIL);
+        service.checkIn("B2AA", VehicleType.MOTOR);
+        List<Transaction> history = service.getHistory();
+        List<ParkingSlot> beforeSlots = service.getAllSlots();
+        store.failSave = true;
+        ParkingException failure = assertThrows(ParkingException.class,
+                () -> service.checkOut("B1AA", 5000L));
+        assertInstanceOf(IOException.class, failure.getCause());
+        assertEquals(history, service.getHistory());
+        assertEquals(beforeSlots, service.getAllSlots());
+        assertEquals(history, store.saved);
+        assertEquals(2, events.get());
+        AtomicInteger observed = new AtomicInteger();
+        service.addListener(() -> {
+            assertEquals(service.getHistory(), store.saved);
+            assertTrue(service.findActive("B1AA").isEmpty());
+            assertEquals(1, slots.used());
+            assertEquals(TransactionStatus.DONE, store.saved.get(0).getStatus());
+            observed.incrementAndGet();
+        });
+        store.failSave = false;
+        assertEquals(active.getId(), service.checkOut("B1AA", 5000L).getId());
+        assertEquals(1, observed.get());
+        assertEquals(3, events.get());
+    }
+
+    @Test
+    void unexpectedStoreFailureAlsoRollsBackBothOperations() throws Exception {
+        IllegalStateException diskFailure = new IllegalStateException("Storage gagal secara tak terduga");
+        store.beforeSave = () -> { throw diskFailure; };
+        ParkingException entryFailure = assertThrows(ParkingException.class,
+                () -> service.checkIn("B1AA", VehicleType.MOBIL));
+        assertSame(diskFailure, entryFailure.getCause());
+        assertTrue(service.getHistory().isEmpty());
+        assertEquals(0, slots.used());
+        assertEquals(0, events.get());
+        store.beforeSave = () -> {};
+        Transaction active = service.checkIn("B1AA", VehicleType.MOBIL);
+        assertEquals("TRX-00001", active.getId());
+        store.beforeSave = () -> { throw diskFailure; };
+        ParkingException exitFailure = assertThrows(ParkingException.class,
+                () -> service.checkOut("B1AA", 5000L));
+        assertSame(diskFailure, exitFailure.getCause());
+        assertEquals(List.of(active), service.getHistory());
+        assertEquals(List.of(active), store.saved);
+        assertEquals(1, slots.used());
+        assertEquals(1, events.get());
+    }
+
+    @Test
+    void listenerCanTriggerAnotherMutationFromAnotherThreadWithoutDeadlock() throws Exception {
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        AtomicBoolean firstEvent = new AtomicBoolean(true);
+        try {
+            service.addListener(() -> {
+                if (firstEvent.compareAndSet(true, false)) {
+                    try {
+                        Transaction nested = worker.submit(() -> service.checkIn("B2AA", VehicleType.MOTOR))
+                                .get(2, TimeUnit.SECONDS);
+                        assertEquals("TRX-00002", nested.getId());
+                    } catch (Exception e) {
+                        fail("Listener tidak boleh menahan lock selama callback", e);
+                    }
+                }
+            });
+            Transaction first = service.checkIn("B1AA", VehicleType.MOBIL);
+            assertEquals("TRX-00001", first.getId());
+            assertEquals(2, service.getActiveTransactions().size());
+            assertEquals(2, store.saves);
+            assertEquals(2, events.get());
+        } finally {
+            worker.shutdownNow();
+        }
+    }
+
+    @Test
+    void eventIsNotEmittedWhileSaveIsStillRunning() throws Exception {
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        CountDownLatch saving = new CountDownLatch(1);
+        CountDownLatch proceed = new CountDownLatch(1);
+        store.beforeSave = () -> {
+            saving.countDown();
+            try {
+                if (!proceed.await(3, TimeUnit.SECONDS)) throw new AssertionError("Save timeout");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(e);
+            }
+        };
+        try {
+            Future<Transaction> result = worker.submit(() -> service.checkIn("B1AA", VehicleType.MOBIL));
+            assertTrue(saving.await(2, TimeUnit.SECONDS));
+            assertEquals(0, events.get());
+            assertFalse(result.isDone());
+            proceed.countDown();
+            assertEquals("TRX-00001", result.get(2, TimeUnit.SECONDS).getId());
+            assertEquals(1, events.get());
+        } finally {
+            proceed.countDown();
+            worker.shutdownNow();
+        }
+    }
+
+    @Test
+    void fatalListenerErrorIsNotSwallowedOrTreatedAsSaveFailure() {
+        AssertionError fatal = new AssertionError("Simulasi error fatal callback");
+        service.addListener(() -> { throw fatal; });
+        assertSame(fatal, assertThrows(AssertionError.class,
+                () -> service.checkIn("B1AA", VehicleType.MOBIL)));
+        assertEquals(1, service.getHistory().size());
+        assertEquals(service.getHistory(), store.saved);
+        assertEquals(1, slots.used());
+        assertEquals(1, events.get());
     }
 
     private static final class MemoryStore implements DataStore {

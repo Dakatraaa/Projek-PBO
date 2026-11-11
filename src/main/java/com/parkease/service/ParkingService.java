@@ -16,6 +16,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public class ParkingService {
 
+    private static final System.Logger LOGGER = System.getLogger(ParkingService.class.getName());
+
     private final SlotAllocator slots;
     private final FeeCalculator fees;
     private final PlateValidator validator;
@@ -70,9 +72,7 @@ public class ParkingService {
         Objects.requireNonNull(type, "VehicleType tidak boleh null");
         String normalizedPlate = validator.normalizeAndValidate(rawPlate);
 
-        ParkingSlot allocatedSlot = null;
-        Transaction newTransaction = null;
-        boolean notify = false;
+        Transaction newTransaction;
 
         synchronized (stateLock) {
             requireInitialized();
@@ -84,30 +84,26 @@ public class ParkingService {
             }
 
             Vehicle vehicle = VehicleFactory.create(type, normalizedPlate);
-            allocatedSlot = slots.allocate(vehicle);
-
             LocalDateTime entryTime = LocalDateTime.now(clock).withNano(0);
-            String trxId = String.format("TRX-%05d", nextTrxNumber);
+            String trxId = String.format(Locale.ROOT, "TRX-%05d", nextTrxNumber);
+            ParkingSlot allocatedSlot = slots.allocate(vehicle);
             newTransaction = Transaction.createActive(trxId, normalizedPlate, type, allocatedSlot.getCode(), entryTime);
 
             transactions.put(trxId, newTransaction);
-            nextTrxNumber++;
 
             try {
                 store.save(new ArrayList<>(transactions.values()));
-                notify = true;
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
                 // Rollback transaksi dan slot jika save gagal
                 transactions.remove(trxId);
-                nextTrxNumber--;
                 slots.release(allocatedSlot.getCode());
                 throw new ParkingException("Gagal menyimpan data transaksi", e);
             }
+            // ID baru hanya dikonsumsi setelah snapshot berhasil disimpan.
+            nextTrxNumber++;
         }
 
-        if (notify) {
-            fireDataChanged();
-        }
+        fireDataChanged();
 
         return newTransaction;
     }
@@ -135,8 +131,7 @@ public class ParkingService {
 
     public Transaction checkOut(String rawPlate, long expectedFee) throws ParkingException {
         String normalizedPlate = validator.normalizeAndValidate(rawPlate);
-        Transaction completed = null;
-        boolean notify = false;
+        Transaction completed;
 
         synchronized (stateLock) {
             requireInitialized();
@@ -161,18 +156,16 @@ public class ParkingService {
 
             try {
                 store.save(new ArrayList<>(transactions.values()));
-                slots.release(active.getSlotCode());
-                notify = true;
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
                 // Rollback state ke ACTIVE
                 transactions.put(active.getId(), active);
                 throw new ParkingException("Gagal menyimpan data transaksi", e);
             }
+            // Setelah save sukses, jangan rollback transaksi yang sudah tersimpan.
+            slots.release(active.getSlotCode());
         }
 
-        if (notify) {
-            fireDataChanged();
-        }
+        fireDataChanged();
 
         return completed;
     }
@@ -227,6 +220,10 @@ public class ParkingService {
         }
     }
 
+    /**
+     * Mendaftarkan callback sinkron pada thread pemanggil, setelah save dan di luar lock.
+     * Callback yang mengubah Swing wajib meneruskan pekerjaan ke EDT.
+     */
     public void addListener(ParkingListener listener) {
         if (listener != null) {
             listeners.add(listener);
@@ -238,8 +235,9 @@ public class ParkingService {
         for (ParkingListener listener : listeners) {
             try {
                 listener.onDataChanged();
-            } catch (Exception ignored) {
+            } catch (RuntimeException error) {
                 // Jangan biarkan exception listener menghentikan listener lain
+                LOGGER.log(System.Logger.Level.WARNING, "Listener parkir gagal memperbarui data", error);
             }
         }
     }
