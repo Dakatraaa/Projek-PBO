@@ -1,0 +1,236 @@
+package com.parkease.service;
+
+import com.parkease.model.*;
+import com.parkease.storage.DataStore;
+
+import java.io.IOException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * Satu pintu mutasi transaksi dan alokasi slot parkir (PRD Bagian 6.3 dan 8.1).
+ * Mengintegrasikan SlotAllocator, FeeCalculator, PlateValidator, dan DataStore secara atomik.
+ */
+public class ParkingService {
+
+    private final SlotAllocator slots;
+    private final FeeCalculator fees;
+    private final PlateValidator validator;
+    private final DataStore store;
+    private final Clock clock;
+
+    private final Object stateLock = new Object();
+    private final Map<String, Transaction> transactions = new LinkedHashMap<>();
+    private final List<ParkingListener> listeners = new CopyOnWriteArrayList<>();
+    private int nextTrxNumber = 1;
+
+    public ParkingService(SlotAllocator slots, FeeCalculator fees,
+                          PlateValidator validator, DataStore store, Clock clock) {
+        this.slots = Objects.requireNonNull(slots, "SlotAllocator tidak boleh null");
+        this.fees = Objects.requireNonNull(fees, "FeeCalculator tidak boleh null");
+        this.validator = Objects.requireNonNull(validator, "PlateValidator tidak boleh null");
+        this.store = Objects.requireNonNull(store, "DataStore tidak boleh null");
+        this.clock = Objects.requireNonNull(clock, "Clock tidak boleh null");
+    }
+
+    public void init() throws IOException {
+        synchronized (stateLock) {
+            List<Transaction> loaded = store.load();
+            transactions.clear();
+            int maxId = 0;
+
+            for (Transaction t : loaded) {
+                transactions.put(t.getId(), t);
+                int idNum = parseTrxId(t.getId());
+                if (idNum > maxId) {
+                    maxId = idNum;
+                }
+                if (t.getStatus() == TransactionStatus.ACTIVE) {
+                    slots.restore(t.getSlotCode(), t.getPlate());
+                }
+            }
+            nextTrxNumber = maxId + 1;
+        }
+    }
+
+    public Transaction checkIn(String rawPlate, VehicleType type) throws ParkingException {
+        Objects.requireNonNull(type, "VehicleType tidak boleh null");
+        String normalizedPlate = validator.normalizeAndValidate(rawPlate);
+
+        ParkingSlot allocatedSlot = null;
+        Transaction newTransaction = null;
+        boolean notify = false;
+
+        synchronized (stateLock) {
+            // Cek apakah kendaraan masih memiliki transaksi ACTIVE
+            for (Transaction t : transactions.values()) {
+                if (t.getStatus() == TransactionStatus.ACTIVE && t.getPlate().equalsIgnoreCase(normalizedPlate)) {
+                    throw new ParkingException("Kendaraan dengan nomor polisi " + normalizedPlate + " masih parkir");
+                }
+            }
+
+            Vehicle vehicle = VehicleFactory.create(type, normalizedPlate);
+            allocatedSlot = slots.allocate(vehicle);
+
+            LocalDateTime entryTime = LocalDateTime.now(clock).withNano(0);
+            String trxId = String.format("TRX-%05d", nextTrxNumber);
+            newTransaction = Transaction.createActive(trxId, normalizedPlate, type, allocatedSlot.getCode(), entryTime);
+
+            transactions.put(trxId, newTransaction);
+            nextTrxNumber++;
+
+            try {
+                store.save(new ArrayList<>(transactions.values()));
+                notify = true;
+            } catch (IOException e) {
+                // Rollback transaksi dan slot jika save gagal
+                transactions.remove(trxId);
+                nextTrxNumber--;
+                slots.release(allocatedSlot.getCode());
+                throw new ParkingException("Gagal menyimpan data transaksi", e);
+            }
+        }
+
+        if (notify) {
+            fireDataChanged();
+        }
+
+        return newTransaction;
+    }
+
+    public Transaction previewCheckOut(String rawPlate) throws ParkingException {
+        String normalizedPlate = validator.normalizeAndValidate(rawPlate);
+
+        synchronized (stateLock) {
+            Transaction active = findActiveByPlate(normalizedPlate)
+                    .orElseThrow(() -> new ParkingException("Kendaraan dengan nomor polisi " + normalizedPlate + " tidak ditemukan"));
+
+            LocalDateTime now = LocalDateTime.now(clock).withNano(0);
+            if (now.isBefore(active.getEntryTime())) {
+                throw new ParkingException("Waktu keluar tidak boleh lebih awal dari waktu masuk");
+            }
+
+            Duration duration = Duration.between(active.getEntryTime(), now);
+            Vehicle vehicle = VehicleFactory.create(active.getType(), active.getPlate());
+            long fee = fees.calculate(vehicle, duration);
+
+            return active.complete(now, fee);
+        }
+    }
+
+    public Transaction checkOut(String rawPlate, long expectedFee) throws ParkingException {
+        String normalizedPlate = validator.normalizeAndValidate(rawPlate);
+        Transaction completed = null;
+        boolean notify = false;
+
+        synchronized (stateLock) {
+            Transaction active = findActiveByPlate(normalizedPlate)
+                    .orElseThrow(() -> new ParkingException("Kendaraan dengan nomor polisi " + normalizedPlate + " tidak ditemukan"));
+
+            LocalDateTime now = LocalDateTime.now(clock).withNano(0);
+            if (now.isBefore(active.getEntryTime())) {
+                throw new ParkingException("Waktu keluar tidak boleh lebih awal dari waktu masuk");
+            }
+
+            Duration duration = Duration.between(active.getEntryTime(), now);
+            Vehicle vehicle = VehicleFactory.create(active.getType(), active.getPlate());
+            long currentFee = fees.calculate(vehicle, duration);
+
+            if (currentFee != expectedFee) {
+                throw new ParkingException("Biaya parkir berubah. Silakan pratinjau ulang");
+            }
+
+            completed = active.complete(now, currentFee);
+            transactions.put(completed.getId(), completed);
+
+            try {
+                store.save(new ArrayList<>(transactions.values()));
+                slots.release(active.getSlotCode());
+                notify = true;
+            } catch (IOException e) {
+                // Rollback state ke ACTIVE
+                transactions.put(active.getId(), active);
+                throw new ParkingException("Gagal menyimpan data transaksi", e);
+            }
+        }
+
+        if (notify) {
+            fireDataChanged();
+        }
+
+        return completed;
+    }
+
+    public Optional<Transaction> findActive(String rawPlate) {
+        try {
+            String normalized = validator.normalizeAndValidate(rawPlate);
+            synchronized (stateLock) {
+                return findActiveByPlate(normalized);
+            }
+        } catch (ParkingException e) {
+            return Optional.empty();
+        }
+    }
+
+    private Optional<Transaction> findActiveByPlate(String normalizedPlate) {
+        for (Transaction t : transactions.values()) {
+            if (t.getStatus() == TransactionStatus.ACTIVE && t.getPlate().equalsIgnoreCase(normalizedPlate)) {
+                return Optional.of(t);
+            }
+        }
+        return Optional.empty();
+    }
+
+    public List<Transaction> getActiveTransactions() {
+        synchronized (stateLock) {
+            List<Transaction> active = new ArrayList<>();
+            for (Transaction t : transactions.values()) {
+                if (t.getStatus() == TransactionStatus.ACTIVE) {
+                    active.add(t);
+                }
+            }
+            return List.copyOf(active);
+        }
+    }
+
+    public List<Transaction> getHistory() {
+        synchronized (stateLock) {
+            return List.copyOf(transactions.values());
+        }
+    }
+
+    public List<ParkingSlot> getAllSlots() {
+        return slots.getAllSlots();
+    }
+
+    public void addListener(ParkingListener listener) {
+        if (listener != null) {
+            listeners.add(listener);
+        }
+    }
+
+    private void fireDataChanged() {
+        // Listener dipanggil di luar stateLock untuk mencegah deadlock (PRD Bagian 6.1 & 8.1)
+        for (ParkingListener listener : listeners) {
+            try {
+                listener.onDataChanged();
+            } catch (Exception ignored) {
+                // Jangan biarkan exception listener menghentikan listener lain
+            }
+        }
+    }
+
+    private int parseTrxId(String id) {
+        try {
+            if (id != null && id.startsWith("TRX-")) {
+                return Integer.parseInt(id.substring(4));
+            }
+        } catch (NumberFormatException ignored) {
+        }
+        return 0;
+    }
+}
+
