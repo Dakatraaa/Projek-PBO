@@ -10,6 +10,7 @@ public final class VehicleFactory {
         // Utility / factory class
     }
 
+    /** Membuat subclass kendaraan sesuai tipe dan plat yang telah dinormalisasi. */
     public static Vehicle create(VehicleType type, String plate) {
         Objects.requireNonNull(type, "VehicleType tidak boleh null");
         Objects.requireNonNull(plate, "Plat tidak boleh null");

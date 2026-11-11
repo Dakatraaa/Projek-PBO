@@ -23,22 +23,27 @@ public enum VehicleType {
         this.capacity = capacity;
     }
 
+    /** Mengembalikan label jenis untuk tampilan. */
     public String getLabel() {
         return label;
     }
 
+    /** Mengembalikan tarif jam pertama dalam Rupiah. */
     public long getFirstHourRate() {
         return firstHourRate;
     }
 
+    /** Mengembalikan tarif tiap jam berikutnya dalam Rupiah. */
     public long getHourlyRate() {
         return hourlyRate;
     }
 
+    /** Mengembalikan awalan kode slot. */
     public String getSlotPrefix() {
         return slotPrefix;
     }
 
+    /** Mengembalikan kapasitas slot khusus jenis ini. */
     public int getCapacity() {
         return capacity;
     }

@@ -6,6 +6,7 @@ package com.parkease.service;
  */
 @FunctionalInterface
 public interface ParkingListener {
+    /** Dipanggil sesudah perubahan berhasil disimpan dan di luar state lock. */
     void onDataChanged();
 }
 

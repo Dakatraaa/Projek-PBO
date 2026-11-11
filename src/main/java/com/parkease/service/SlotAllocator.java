@@ -9,12 +9,19 @@ import java.util.List;
  * Kontrak manajemen dan alokasi slot parkir (PRD Bagian 6.2).
  */
 public interface SlotAllocator {
+    /** Memilih slot kosong bernomor terkecil sesuai jenis kendaraan. */
     ParkingSlot allocate(Vehicle vehicle) throws ParkingException;
+    /** Melepas slot setelah checkout berhasil. */
     void release(String slotCode);
+    /** Memulihkan okupansi slot dari transaksi ACTIVE saat startup. */
     void restore(String slotCode, String plate);
+    /** Mengembalikan daftar snapshot slot yang tidak dapat diubah. */
     List<ParkingSlot> getAllSlots();
+    /** Mengembalikan seluruh kapasitas slot. */
     int total();
+    /** Mengembalikan jumlah slot kosong. */
     int free();
+    /** Mengembalikan jumlah slot terisi. */
     int used();
 }
 

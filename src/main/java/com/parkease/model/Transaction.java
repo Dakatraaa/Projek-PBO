@@ -18,6 +18,7 @@ public final class Transaction {
     private final long fee;               // 0 for ACTIVE, >= 0 for DONE
     private final TransactionStatus status;
 
+    /** Membuat snapshot transaksi dan memvalidasi invariant status serta waktu. */
     public Transaction(String id, String plate, VehicleType type, String slotCode,
                        LocalDateTime entryTime, LocalDateTime exitTime, long fee,
                        TransactionStatus status) {
@@ -28,27 +29,40 @@ public final class Transaction {
         this.entryTime = Objects.requireNonNull(entryTime, "Waktu masuk tidak boleh null");
         this.status = Objects.requireNonNull(status, "Status transaksi tidak boleh null");
 
-        if (status == TransactionStatus.ACTIVE) {
-            this.exitTime = null;
-            this.fee = 0L;
-        } else {
-            this.exitTime = Objects.requireNonNull(exitTime, "Waktu keluar wajib diisi untuk transaksi DONE");
-            if (fee < 0) {
+        if (id.isBlank() || plate.isBlank() || slotCode.isBlank()) {
+            throw new IllegalArgumentException("ID, plat, dan kode slot wajib diisi");
+        }
+        if (status == TransactionStatus.ACTIVE && (exitTime != null || fee != 0L)) {
+            throw new IllegalArgumentException("Transaksi ACTIVE tidak boleh memiliki waktu keluar atau biaya");
+        }
+        if (status == TransactionStatus.DONE) {
+            Objects.requireNonNull(exitTime, "Waktu keluar wajib diisi untuk transaksi DONE");
+            if (exitTime.isBefore(entryTime)) {
+                throw new IllegalArgumentException("Waktu keluar tidak boleh lebih awal dari waktu masuk");
+            }
+            if (fee < 0L) {
                 throw new IllegalArgumentException("Biaya parkir tidak boleh negatif: " + fee);
             }
-            this.fee = fee;
         }
+        this.exitTime = exitTime;
+        this.fee = fee;
     }
 
+    /** Membuat transaksi aktif yang belum memiliki waktu keluar atau biaya. */
     public static Transaction createActive(String id, String plate, VehicleType type,
                                            String slotCode, LocalDateTime entryTime) {
         return new Transaction(id, plate, type, slotCode, entryTime, null, 0L, TransactionStatus.ACTIVE);
     }
 
+    /** Menghasilkan snapshot DONE baru dari transaksi ACTIVE ini. */
     public Transaction complete(LocalDateTime exitTime, long fee) {
+        if (!isActive()) {
+            throw new IllegalStateException("Transaksi sudah selesai");
+        }
         return new Transaction(this.id, this.plate, this.type, this.slotCode, this.entryTime, exitTime, fee, TransactionStatus.DONE);
     }
 
+    /** Menghitung durasi sampai waktu keluar atau waktu acuan untuk transaksi aktif. */
     public Duration getDuration(LocalDateTime now) {
         Objects.requireNonNull(now, "Waktu acuan (now) tidak boleh null");
         LocalDateTime end = (this.exitTime != null) ? this.exitTime : now;
@@ -58,38 +72,47 @@ public final class Transaction {
         return Duration.between(this.entryTime, end);
     }
 
+    /** Mengembalikan ID transaksi. */
     public String getId() {
         return id;
     }
 
+    /** Mengembalikan nomor polisi. */
     public String getPlate() {
         return plate;
     }
 
+    /** Mengembalikan jenis kendaraan. */
     public VehicleType getType() {
         return type;
     }
 
+    /** Mengembalikan kode slot. */
     public String getSlotCode() {
         return slotCode;
     }
 
+    /** Mengembalikan waktu masuk. */
     public LocalDateTime getEntryTime() {
         return entryTime;
     }
 
+    /** Mengembalikan waktu keluar, atau {@code null} saat aktif. */
     public LocalDateTime getExitTime() {
         return exitTime;
     }
 
+    /** Mengembalikan biaya dalam Rupiah. */
     public long getFee() {
         return fee;
     }
 
+    /** Mengembalikan status transaksi. */
     public TransactionStatus getStatus() {
         return status;
     }
 
+    /** Menyatakan apakah transaksi masih aktif. */
     public boolean isActive() {
         return status == TransactionStatus.ACTIVE;
     }
