@@ -106,7 +106,7 @@ public class ExitPanel extends JPanel {
 
         JLabel previewTitle = new JLabel("Rincian Estimasi Biaya Parkir (Preview)");
         previewTitle.setFont(UITheme.FONT_SUBTITLE);
-        previewTitle.setForeground(UITheme.COLOR_PRIMARY);
+        previewTitle.setForeground(UITheme.COLOR_TEXT_MAIN);
         previewCard.add(previewTitle, BorderLayout.NORTH);
 
         JPanel detailsGrid = new JPanel(new GridLayout(4, 4, 10, 8));

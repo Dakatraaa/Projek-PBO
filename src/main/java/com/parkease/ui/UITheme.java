@@ -73,18 +73,50 @@ public final class UITheme {
     }
 
     /**
-     * Membuat tombol aksi primer (warna biru #295B8D) dengan teks putih.
+     * Membuat tombol aksi primer (warna solid biru #295B8D atau warna background kustom dengan teks putih jelas).
+     * Menggunakan custom rendering agar warna tombol tetap muncul solid pada Windows Look and Feel.
      */
     public static JButton createPrimaryButton(String text) {
-        JButton btn = new JButton(text);
+        JButton btn = new JButton(text) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                if (!isEnabled()) {
+                    g2.setColor(new Color(235, 238, 242));
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 4, 4);
+                    g2.setColor(COLOR_BORDER);
+                    g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 4, 4);
+                    setForeground(COLOR_TEXT_MUTED);
+                } else {
+                    Color bg = getBackground();
+                    if (bg == null) {
+                        bg = COLOR_PRIMARY;
+                    }
+                    if (getModel().isPressed()) {
+                        g2.setColor(bg.darker());
+                    } else if (getModel().isRollover()) {
+                        g2.setColor(new Color(
+                                Math.min(255, bg.getRed() + 25),
+                                Math.min(255, bg.getGreen() + 25),
+                                Math.min(255, bg.getBlue() + 25)
+                        ));
+                    } else {
+                        g2.setColor(bg);
+                    }
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 4, 4);
+                    setForeground(Color.WHITE);
+                }
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
         btn.setFont(FONT_BOLD);
         btn.setBackground(COLOR_PRIMARY);
         btn.setForeground(Color.WHITE);
+        btn.setContentAreaFilled(false);
         btn.setFocusPainted(false);
-        btn.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(COLOR_PRIMARY_HOVER, 1),
-                new EmptyBorder(8, 16, 8, 16)
-        ));
+        btn.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return btn;
     }

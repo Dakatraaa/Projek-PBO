@@ -69,17 +69,17 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
         summaryPanel.setOpaque(false);
 
         totalSummaryLabel.setFont(UITheme.FONT_BOLD);
-        totalSummaryLabel.setForeground(UITheme.COLOR_NAVY);
+        totalSummaryLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
 
         freeSummaryLabel.setFont(UITheme.FONT_BOLD);
-        freeSummaryLabel.setForeground(UITheme.COLOR_SUCCESS);
+        freeSummaryLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
 
         usedSummaryLabel.setFont(UITheme.FONT_BOLD);
-        usedSummaryLabel.setForeground(UITheme.COLOR_DANGER);
+        usedSummaryLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
 
-        summaryPanel.add(createBadge(totalSummaryLabel, new Color(225, 235, 245)));
-        summaryPanel.add(createBadge(freeSummaryLabel, new Color(230, 246, 235)));
-        summaryPanel.add(createBadge(usedSummaryLabel, new Color(254, 236, 235)));
+        summaryPanel.add(createBadge(totalSummaryLabel));
+        summaryPanel.add(createBadge(freeSummaryLabel));
+        summaryPanel.add(createBadge(usedSummaryLabel));
         headerPanel.add(summaryPanel, BorderLayout.EAST);
 
         add(headerPanel, BorderLayout.NORTH);
@@ -109,10 +109,10 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
         add(scrollPane, BorderLayout.CENTER);
     }
 
-    private JPanel createBadge(JLabel label, Color bgColor) {
+    private JPanel createBadge(JLabel label) {
         JPanel badge = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 4));
-        badge.setBackground(bgColor);
-        badge.setBorder(BorderFactory.createLineBorder(bgColor.darker(), 1));
+        badge.setBackground(Color.WHITE);
+        badge.setBorder(BorderFactory.createLineBorder(UITheme.COLOR_BORDER, 1));
         badge.add(label);
         return badge;
     }
@@ -123,7 +123,7 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
 
         JLabel titleLabel = new JLabel(title);
         titleLabel.setFont(UITheme.FONT_SUBTITLE);
-        titleLabel.setForeground(UITheme.COLOR_PRIMARY);
+        titleLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
         card.add(titleLabel, BorderLayout.NORTH);
 
         gridPanel.setOpaque(false);

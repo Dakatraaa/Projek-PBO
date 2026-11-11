@@ -133,7 +133,7 @@ public class EntryPanel extends JPanel {
         infoCard.setLayout(new BorderLayout(8, 8));
         JLabel infoTitle = new JLabel("Informasi Alokasi Slot Otomatis");
         infoTitle.setFont(UITheme.FONT_SUBTITLE);
-        infoTitle.setForeground(UITheme.COLOR_PRIMARY);
+        infoTitle.setForeground(UITheme.COLOR_TEXT_MAIN);
 
         JTextArea infoText = new JTextArea(
                 "• Kendaraan baru otomatis mendapatkan nomor slot terendah yang kosong.\n" +
