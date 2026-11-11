@@ -5,6 +5,7 @@ import java.text.DecimalFormatSymbols;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
 import java.util.Locale;
 
 /**
@@ -13,9 +14,11 @@ import java.util.Locale;
  */
 public final class Formatter {
 
-    public static final DateTimeFormatter ISO_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
-    public static final DateTimeFormatter DISPLAY_DATETIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
-    public static final DateTimeFormatter DISPLAY_TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
+    public static final DateTimeFormatter ISO_FORMATTER = DateTimeFormatter
+            .ofPattern("uuuu-MM-dd'T'HH:mm:ss", Locale.ROOT)
+            .withResolverStyle(ResolverStyle.STRICT);
+    public static final DateTimeFormatter DISPLAY_DATETIME = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss", Locale.ROOT);
+    public static final DateTimeFormatter DISPLAY_TIME = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT);
 
     private Formatter() {
         // Utility class: mencegah instansiasi
@@ -26,7 +29,7 @@ public final class Formatter {
      * Contoh: 11000 -> "Rp11.000", 0 -> "Rp0", 2000 -> "Rp2.000".
      */
     public static String formatRupiah(long amount) {
-        DecimalFormatSymbols symbols = new DecimalFormatSymbols(new Locale("id", "ID"));
+        DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.ROOT);
         symbols.setGroupingSeparator('.');
         symbols.setMonetaryDecimalSeparator(',');
 
@@ -46,7 +49,7 @@ public final class Formatter {
         long hours = totalSeconds / 3600;
         long minutes = (totalSeconds % 3600) / 60;
         long seconds = totalSeconds % 60;
-        return String.format("%02d:%02d:%02d", hours, minutes, seconds);
+        return String.format(Locale.ROOT, "%02d:%02d:%02d", hours, minutes, seconds);
     }
 
     /**
@@ -103,6 +106,7 @@ public final class Formatter {
 
     /**
      * Melakukan parsing string ISO yyyy-MM-dd'T'HH:mm:ss kembali ke LocalDateTime.
+     * Input kosong menghasilkan null; tanggal atau jam tidak valid ditolak secara strict.
      */
     public static LocalDateTime parseIso(String text) {
         if (text == null || text.isBlank()) {

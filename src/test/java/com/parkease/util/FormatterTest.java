@@ -5,6 +5,10 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.Locale;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -67,6 +71,60 @@ class FormatterTest {
         LocalDateTime time = LocalDateTime.of(2026, 11, 10, 8, 30, 0);
         assertEquals("10/11/2026 08:30:00", Formatter.formatDisplay(time));
         assertEquals("-", Formatter.formatDisplay(null));
+    }
+
+    @Test
+    void rupiahPreservesLongPrecision() {
+        assertEquals("Rp9.223.372.036.854.775.807", Formatter.formatRupiah(Long.MAX_VALUE));
+        assertEquals("Rp-9.223.372.036.854.775.808", Formatter.formatRupiah(Long.MIN_VALUE));
+        assertEquals("Rp9.007.199.254.740.993", Formatter.formatRupiah(9_007_199_254_740_993L));
+    }
+
+    @Test
+    void outputIsStableWhenDefaultLocaleUsesDifferentDigits() {
+        Locale previous = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ar-EG"));
+            assertEquals("Rp11.000", Formatter.formatRupiah(11_000L));
+            assertEquals("02:10:05", Formatter.formatDurationHms(Duration.ofSeconds(7805)));
+            assertEquals("2 jam 10 mnt 5 dtk", Formatter.formatDurationDescriptive(Duration.ofSeconds(7805)));
+            LocalDateTime date = LocalDateTime.of(2026, 11, 10, 8, 30, 45);
+            assertEquals("2026-11-10T08:30:45", Formatter.formatIso(date));
+            assertEquals(date, Formatter.parseIso("2026-11-10T08:30:45"));
+            assertEquals("10/11/2026 08:30:45", Formatter.formatDisplay(date));
+        } finally {
+            Locale.setDefault(previous);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "2026-02-29T08:30:00", "2026-02-30T08:30:00", "2026-04-31T08:30:00",
+            "2026-13-01T08:30:00", "2026-11-10T24:00:00", "2026-11-10T08:60:00",
+            "2026-11-10T08:30:60", "2026-11-10T08:30", "2026-11-10T08:30:00.123",
+            "2026-11-10T08:30:00Z", "10/11/2026 08:30:00"
+    })
+    void invalidIsoDateOrShapeIsRejected(String text) {
+        assertThrows(DateTimeParseException.class, () -> Formatter.parseIso(text));
+    }
+
+    @Test
+    void validLeapDayAndWholeSecondRoundTrip() {
+        LocalDateTime leap = LocalDateTime.of(2028, 2, 29, 23, 59, 59, 999_999_999);
+        assertEquals("2028-02-29T23:59:59", Formatter.formatIso(leap));
+        assertEquals(leap.withNano(0), Formatter.parseIso(Formatter.formatIso(leap)));
+        assertEquals(leap.withNano(0), Formatter.parseIso(" 2028-02-29T23:59:59 "));
+    }
+
+    @Test
+    void durationsKeepTotalHoursAndTruncateSubseconds() {
+        Duration longStay = Duration.ofHours(100).plusMinutes(2).plusSeconds(3);
+        assertEquals("100:02:03", Formatter.formatDurationHms(longStay));
+        assertEquals("100 jam 2 mnt 3 dtk", Formatter.formatDurationDescriptive(longStay));
+        assertEquals("00:00:00", Formatter.formatDurationHms(Duration.ofNanos(999_999_999)));
+        assertEquals("0 dtk", Formatter.formatDurationDescriptive(Duration.ofNanos(999_999_999)));
+        assertEquals("00:00:00", Formatter.formatDurationHms(Duration.ofNanos(-1)));
+        assertEquals("0 dtk", Formatter.formatDurationDescriptive(Duration.ofNanos(-1)));
     }
 }
 
