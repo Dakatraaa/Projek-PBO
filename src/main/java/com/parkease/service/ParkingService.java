@@ -26,6 +26,7 @@ public class ParkingService {
     private final Map<String, Transaction> transactions = new LinkedHashMap<>();
     private final List<ParkingListener> listeners = new CopyOnWriteArrayList<>();
     private int nextTrxNumber = 1;
+    private boolean initialized;
 
     public ParkingService(SlotAllocator slots, FeeCalculator fees,
                           PlateValidator validator, DataStore store, Clock clock) {
@@ -36,8 +37,16 @@ public class ParkingService {
         this.clock = Objects.requireNonNull(clock, "Clock tidak boleh null");
     }
 
+    /**
+     * Memuat data dan memulihkan slot sebelum transaksi diizinkan.
+     * Pemanggilan ulang setelah sukses tidak memuat atau memulihkan data dua kali.
+     * Jika load gagal, IOException diteruskan dan mutasi tetap diblokir.
+     */
     public void init() throws IOException {
         synchronized (stateLock) {
+            if (initialized) {
+                return;
+            }
             List<Transaction> loaded = store.load();
             transactions.clear();
             int maxId = 0;
@@ -53,6 +62,7 @@ public class ParkingService {
                 }
             }
             nextTrxNumber = maxId + 1;
+            initialized = true;
         }
     }
 
@@ -65,6 +75,7 @@ public class ParkingService {
         boolean notify = false;
 
         synchronized (stateLock) {
+            requireInitialized();
             // Cek apakah kendaraan masih memiliki transaksi ACTIVE
             for (Transaction t : transactions.values()) {
                 if (t.getStatus() == TransactionStatus.ACTIVE && t.getPlate().equalsIgnoreCase(normalizedPlate)) {
@@ -105,6 +116,7 @@ public class ParkingService {
         String normalizedPlate = validator.normalizeAndValidate(rawPlate);
 
         synchronized (stateLock) {
+            requireInitialized();
             Transaction active = findActiveByPlate(normalizedPlate)
                     .orElseThrow(() -> new ParkingException("Kendaraan dengan nomor polisi " + normalizedPlate + " tidak ditemukan"));
 
@@ -127,6 +139,7 @@ public class ParkingService {
         boolean notify = false;
 
         synchronized (stateLock) {
+            requireInitialized();
             Transaction active = findActiveByPlate(normalizedPlate)
                     .orElseThrow(() -> new ParkingException("Kendaraan dengan nomor polisi " + normalizedPlate + " tidak ditemukan"));
 
@@ -203,7 +216,15 @@ public class ParkingService {
     }
 
     public List<ParkingSlot> getAllSlots() {
-        return slots.getAllSlots();
+        synchronized (stateLock) {
+            return slots.getAllSlots();
+        }
+    }
+
+    private void requireInitialized() throws ParkingException {
+        if (!initialized) {
+            throw new ParkingException("Layanan parkir belum berhasil diinisialisasi");
+        }
     }
 
     public void addListener(ParkingListener listener) {

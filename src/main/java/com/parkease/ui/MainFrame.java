@@ -1,0 +1,131 @@
+package com.parkease.ui;
+
+import javax.swing.*;
+import java.awt.*;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+
+/** Kerangka navigasi enam halaman; konstruksi dan navigasi wajib pada EDT. */
+public final class MainFrame extends JFrame {
+    private final CardLayout layout = new CardLayout();
+    private final JPanel pages = new JPanel(layout);
+    private final JLabel heading = new JLabel();
+    private final Map<String, JToggleButton> navigation = new LinkedHashMap<>();
+    private String currentPage;
+
+    /** Membuat shell tanpa I/O; panel fungsional dipasang pada tahap integrasi. */
+    public MainFrame() {
+        super("ParkEase - Manajemen Parkir");
+        requireEdt();
+        setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        setSize(1000, 650);
+        setMinimumSize(new Dimension(800, 500));
+        setLocationRelativeTo(null);
+
+        JPanel sidebar = new JPanel();
+        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
+        sidebar.setBackground(UITheme.COLOR_NAVY);
+        sidebar.setBorder(UITheme.BORDER_PANEL);
+        sidebar.setPreferredSize(new Dimension(UITheme.SIDEBAR_WIDTH, 650));
+        JLabel brand = new JLabel("PARKEASE");
+        brand.setFont(UITheme.FONT_TITLE);
+        brand.setForeground(Color.WHITE);
+        brand.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sidebar.add(brand);
+        sidebar.add(Box.createVerticalStrut(28));
+
+        ButtonGroup group = new ButtonGroup();
+        String[] names = {"Dashboard", "Kendaraan Masuk", "Slot Parkir",
+                "Kendaraan Keluar", "Kendaraan Aktif", "Riwayat"};
+        for (String name : names) {
+            JToggleButton button = new JToggleButton(name);
+            button.setFont(UITheme.FONT_REGULAR);
+            button.setHorizontalAlignment(SwingConstants.LEFT);
+            button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+            button.setAlignmentX(Component.LEFT_ALIGNMENT);
+            button.setBackground(UITheme.COLOR_NAVY);
+            button.setForeground(Color.WHITE);
+            button.setOpaque(true);
+            button.addActionListener(event -> showPage(name));
+            group.add(button);
+            navigation.put(name, button);
+            sidebar.add(button);
+            sidebar.add(Box.createVerticalStrut(6));
+            pages.add(createPlaceholder(name), name);
+        }
+
+        heading.setFont(UITheme.FONT_TITLE);
+        heading.setForeground(UITheme.COLOR_TEXT_MAIN);
+        heading.setBorder(UITheme.BORDER_PANEL);
+        JPanel content = new JPanel(new BorderLayout());
+        content.setBackground(UITheme.COLOR_BG);
+        content.add(heading, BorderLayout.NORTH);
+        content.add(pages, BorderLayout.CENTER);
+        add(sidebar, BorderLayout.WEST);
+        add(content, BorderLayout.CENTER);
+        showPage("Dashboard");
+    }
+
+    /** Memasang panel pada salah satu halaman yang telah disepakati. Tidak melakukan I/O. */
+    public void setPage(String name, JPanel panel) {
+        requireEdt();
+        requirePage(name);
+        Objects.requireNonNull(panel, "Panel tidak boleh null");
+        // CardLayout mengganti kartu dengan nama sama; hapus komponen lama juga.
+        for (Component component : pages.getComponents()) {
+            if (name.equals(component.getName())) {
+                pages.remove(component);
+                break;
+            }
+        }
+        panel.setName(name);
+        pages.add(panel, name);
+        if (name.equals(currentPage)) {
+            layout.show(pages, name);
+        }
+        pages.revalidate();
+        pages.repaint();
+    }
+
+    /** Menampilkan halaman melalui CardLayout pada EDT. */
+    public void showPage(String name) {
+        requireEdt();
+        requirePage(name);
+        currentPage = name;
+        heading.setText(name);
+        navigation.get(name).setSelected(true);
+        navigation.forEach((page, button) -> button.setForeground(
+                page.equals(name) ? UITheme.COLOR_NAVY : Color.WHITE));
+        layout.show(pages, name);
+    }
+
+    private JPanel createPlaceholder(String name) {
+        JPanel panel = new JPanel(new BorderLayout(0, 12));
+        panel.setName(name);
+        panel.setBackground(UITheme.COLOR_BG);
+        panel.setBorder(UITheme.BORDER_PANEL);
+        JLabel message = new JLabel("Halaman " + name + " sedang disiapkan.", SwingConstants.CENTER);
+        message.setFont(UITheme.FONT_REGULAR);
+        message.setForeground(UITheme.COLOR_TEXT_MUTED);
+        panel.add(message, BorderLayout.CENTER);
+        return panel;
+    }
+
+    private void requirePage(String name) {
+        if (!navigation.containsKey(name)) {
+            throw new IllegalArgumentException("Halaman tidak dikenal: " + name);
+        }
+    }
+
+    private static void requireEdt() {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            throw new IllegalStateException("Antarmuka harus diakses pada EDT");
+        }
+    }
+
+    /** Pratinjau shell Hari 1; belum menjalankan layanan atau mengakses data transaksi. */
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new MainFrame().setVisible(true));
+    }
+}
