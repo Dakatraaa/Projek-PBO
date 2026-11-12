@@ -23,6 +23,7 @@ class AppLockTest {
         }
     }
 
+    // dua lock ke file yang sama, yang kedua harus ditolak
     @Test
     void secondInstanceOnSameFileIsRejected() throws IOException {
         Path file = dir.resolve("parkease.lock");

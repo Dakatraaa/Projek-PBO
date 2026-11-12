@@ -6,21 +6,13 @@ import com.parkease.model.VehicleType;
 import java.time.Duration;
 import java.time.LocalDateTime;
 
-/**
- * Snapshot satu kendaraan aktif beserta durasi parkirnya pada saat tick.
- *
- * <p>Immutable: seluruh field final dan tidak ada setter, sehingga aman dikirim dari thread
- * updater ke EDT tanpa sinkronisasi tambahan.
- */
+// data satu kendaraan aktif beserta lama parkirnya
 public final class LiveEntry {
 
     private final Transaction transaction;
     private final Duration duration;
 
-    /**
-     * @param transaction transaksi ACTIVE sumber data
-     * @param duration    durasi parkir saat tick; tidak boleh negatif
-     */
+    // constructor, durasi tidak boleh negatif
     public LiveEntry(Transaction transaction, Duration duration) {
         if (transaction == null) {
             throw new IllegalArgumentException("Transaksi wajib diisi");

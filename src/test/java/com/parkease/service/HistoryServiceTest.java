@@ -17,13 +17,14 @@ class HistoryServiceTest {
 
     private static final LocalDateTime BASE = LocalDateTime.of(2026, 11, 10, 8, 0, 0);
 
-    private Transaction t1; // MOBIL AD1234AB DONE   08:00
-    private Transaction t2; // MOTOR B777XYZ  ACTIVE 09:30
-    private Transaction t3; // TRUK  L55TR    DONE   07:00
-    private Transaction t4; // MOBIL AD99     ACTIVE 11:00
+    private Transaction t1;
+    private Transaction t2;
+    private Transaction t3;
+    private Transaction t4;
     private List<Transaction> source;
     private HistoryService service;
 
+    // data contoh: 2 mobil, 1 motor, 1 truk
     @BeforeEach
     void setUp() {
         t1 = done("TRX-00001", "AD1234AB", VehicleType.MOBIL, "C-01", BASE, BASE.plusHours(2));
@@ -43,6 +44,7 @@ class HistoryServiceTest {
         return new Transaction(id, plate, type, slot, in, null, 0L, TransactionStatus.ACTIVE);
     }
 
+    // ambil id saja supaya mudah dibandingkan
     private static List<String> ids(List<Transaction> list) {
         return list.stream().map(Transaction::getId).toList();
     }

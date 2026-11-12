@@ -36,19 +36,20 @@ class FileDataStoreTest {
         store = new FileDataStore(csv);
     }
 
-    // ---------- helpers
-
+    // bantu menulis file csv untuk test
     private void write(String... lines) throws IOException {
         Files.createDirectories(csv.getParent());
         Files.writeString(csv, String.join("\n", lines) + "\n", StandardCharsets.UTF_8);
     }
 
+    // contoh transaksi selesai
     private static Transaction done() {
         return new Transaction("TRX-00001", "AD1234AB", VehicleType.MOBIL, "C-01",
                 LocalDateTime.of(2026, 11, 10, 8, 0, 0), LocalDateTime.of(2026, 11, 10, 10, 10, 0),
                 11000L, TransactionStatus.DONE);
     }
 
+    // contoh transaksi aktif
     private static Transaction active() {
         return new Transaction("TRX-00002", "B777XYZ", VehicleType.MOTOR, "M-03",
                 LocalDateTime.of(2026, 11, 10, 9, 30, 0), null, 0L, TransactionStatus.ACTIVE);
@@ -65,14 +66,13 @@ class FileDataStoreTest {
         assertEquals(e.getStatus(), a.getStatus());
     }
 
+    // pastikan load gagal di baris tertentu dan file tidak berubah
     private void assertCorrupt(int expectedLine) throws IOException {
         String before = Files.readString(csv);
         IOException ex = assertThrows(IOException.class, () -> store.load());
         assertTrue(ex.getMessage().contains("baris " + expectedLine), ex.getMessage());
         assertEquals(before, Files.readString(csv), "load tidak boleh mengubah berkas");
     }
-
-    // ---------- load: berkas kosong / belum ada
 
     @Test
     void loadFileMissingReturnsEmpty() throws IOException {
@@ -93,8 +93,6 @@ class FileDataStoreTest {
         assertTrue(store.load().isEmpty());
     }
 
-    // ---------- round-trip
-
     @Test
     void saveThenLoadRoundTrip() throws IOException {
         store.save(List.of(done(), active()));
@@ -106,7 +104,6 @@ class FileDataStoreTest {
 
     @Test
     void saveWritesExactCsvFormatWithSeconds() throws IOException {
-        // detik 00 tidak boleh hilang (LocalDateTime.toString() akan membuangnya)
         store.save(List.of(done(), active()));
         assertEquals(String.join("\n", H, DONE_LINE, ACTIVE_LINE) + "\n", Files.readString(csv));
     }
@@ -125,8 +122,6 @@ class FileDataStoreTest {
         Files.writeString(csv, String.join("\r\n", H, DONE_LINE) + "\r\n");
         assertEquals(1, store.load().size());
     }
-
-    // ---------- load: strict, baris rusak
 
     @Test
     void badHeaderFailsAtLine1() throws IOException {
@@ -212,8 +207,6 @@ class FileDataStoreTest {
         assertCorrupt(3);
     }
 
-    // ---------- load: konflik ACTIVE / ID
-
     @Test
     void duplicateActivePlateFails() throws IOException {
         write(H,
@@ -245,8 +238,6 @@ class FileDataStoreTest {
                 "TRX-00003,AD1234AB,MOBIL,C-01,2026-11-10T12:00:00,,0,ACTIVE");
         assertEquals(3, store.load().size());
     }
-
-    // ---------- save: backup, tmp, keamanan
 
     @Test
     void saveCreatesParentFolderAndNoTmpLeft() throws IOException {
@@ -291,9 +282,9 @@ class FileDataStoreTest {
         assertThrows(IOException.class, () -> store.save(null));
     }
 
+    // target berupa folder berisi file, jadi move pasti gagal
     @Test
     void saveFailureKeepsOriginalAndCleansTmp() throws IOException {
-        // Target berupa direktori tidak kosong -> move gagal; tmp harus dibersihkan.
         Files.createDirectories(csv);
         Files.writeString(csv.resolve("x.txt"), "x");
 

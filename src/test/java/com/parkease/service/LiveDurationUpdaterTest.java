@@ -29,7 +29,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LiveDurationUpdaterTest {
 
-    private static final long TICK_MS = 20; // khusus test (PRD 8.2)
+    // interval cepat khusus test
+    private static final long TICK_MS = 20;
     private static final long WAIT_SECONDS = 3;
 
     private final MutableClock clock = new MutableClock(Instant.parse("2026-11-10T10:10:00Z"));
@@ -46,8 +47,6 @@ class LiveDurationUpdaterTest {
         }
     }
 
-    // ---------- helpers
-
     private LiveDurationUpdater create(Supplier<List<Transaction>> supplier, Consumer<List<LiveEntry>> consumer) {
         updater = new LiveDurationUpdater(supplier, consumer, TICK_MS, clock);
         return updater;
@@ -57,6 +56,7 @@ class LiveDurationUpdaterTest {
         return create(() -> List.of(ACTIVE_TX), ticks::add);
     }
 
+    // tunggu sampai ada tick yang sesuai (maksimal 3 detik)
     private List<LiveEntry> awaitTick(Predicate<List<LiveEntry>> condition) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
         while (true) {
@@ -74,7 +74,7 @@ class LiveDurationUpdaterTest {
         return awaitTick(t -> true);
     }
 
-    /** Clock yang dapat dimajukan secara manual (PRD 13.1). */
+    // clock yang bisa dimajukan manual
     private static final class MutableClock extends Clock {
         private volatile Instant now;
 
@@ -102,8 +102,6 @@ class LiveDurationUpdaterTest {
         }
     }
 
-    // ---------- perilaku tick
-
     @Test
     void tickDeliversEntryWithDurationFromClock() throws InterruptedException {
         createDefault().start();
@@ -130,7 +128,8 @@ class LiveDurationUpdaterTest {
 
     @Test
     void durationNeverNegativeWhenClockIsBeforeEntry() throws InterruptedException {
-        clock.advance(Duration.ofHours(-5)); // 05:10, sebelum entry 08:00
+        // waktu jadi sebelum jam masuk
+        clock.advance(Duration.ofHours(-5));
         createDefault().start();
 
         assertEquals(Duration.ZERO, awaitAnyTick().get(0).getDuration());
@@ -155,8 +154,6 @@ class LiveDurationUpdaterTest {
         assertThrows(UnsupportedOperationException.class, () -> entries.add(null));
     }
 
-    // ---------- lifecycle
-
     @Test
     void isRunningFollowsLifecycle() {
         createDefault();
@@ -174,6 +171,7 @@ class LiveDurationUpdaterTest {
         assertFalse(updater.isRunning());
     }
 
+    // start dua kali tetap satu thread
     @Test
     void startTwiceUsesOnlyOneThread() throws InterruptedException {
         Set<Thread> threads = ConcurrentHashMap.newKeySet();
@@ -192,15 +190,16 @@ class LiveDurationUpdaterTest {
         assertTrue(updater.isRunning());
     }
 
+    // setelah stop tidak boleh ada tick lagi
     @Test
     void stopPreventsFurtherTicks() throws InterruptedException {
         createDefault().start();
         awaitAnyTick();
 
         updater.stop();
-        Thread.sleep(100);   // beri waktu tick yang sempat berjalan
+        Thread.sleep(100);
         ticks.clear();
-        Thread.sleep(150);   // jauh lebih lama dari interval 20 ms
+        Thread.sleep(150);
 
         assertTrue(ticks.isEmpty(), "tidak boleh ada tick setelah stop");
     }
@@ -231,8 +230,6 @@ class LiveDurationUpdaterTest {
 
         assertTrue(daemon.get());
     }
-
-    // ---------- ketahanan terhadap error
 
     @Test
     void callbackExceptionIsRecordedAndTicksContinue() throws InterruptedException {
@@ -275,8 +272,6 @@ class LiveDurationUpdaterTest {
         createDefault();
         assertNull(updater.getLastError());
     }
-
-    // ---------- konstruktor
 
     @Test
     void constructorRejectsInvalidArguments() {

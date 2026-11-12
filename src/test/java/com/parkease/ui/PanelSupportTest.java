@@ -7,7 +7,7 @@ import javax.swing.table.DefaultTableModel;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Menguji pembantu murni (tidak membuat jendela, aman di mesin tanpa layar). */
+// test untuk fungsi bantu panel
 class PanelSupportTest {
 
     @Test

@@ -24,22 +24,10 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.util.List;
 
-/**
- * Halaman Riwayat (F06): tabel transaksi ACTIVE + DONE, filter plat/jenis/status,
- * diurutkan dari waktu masuk terbaru.
- *
- * <p>Aturan PRD yang dipatuhi:
- * <ul>
- *   <li>Panel hanya MEMBACA data lewat {@link HistoryService}; tidak ada perhitungan tarif
- *       dan tidak ada mutasi.</li>
- *   <li>Refresh dipicu {@code ParkingListener} dan dijalankan di EDT.</li>
- *   <li>Panel tidak mengakses JTable panel lain.</li>
- * </ul>
- *
- * <p>Wiring oleh MainFrame: {@code new HistoryPanel(service, new HistoryService(service::getHistory))}.
- */
+// halaman riwayat: tabel transaksi dengan filter
 public final class HistoryPanel extends JPanel {
 
+    // nama kolom tabel
     private static final String[] COLUMNS = {
             "ID", "Nomor Polisi", "Jenis", "Slot", "Waktu Masuk", "Waktu Keluar", "Biaya", "Status"
     };
@@ -54,10 +42,7 @@ public final class HistoryPanel extends JPanel {
     private final JComboBox<String> statusBox = new JComboBox<>(new String[]{ALL, "Aktif", "Selesai"});
     private final JLabel countLabel = new JLabel(" ");
 
-    /**
-     * @param service pemberi sinyal perubahan data (listener); tidak dipakai untuk mutasi
-     * @param history layanan pencarian riwayat
-     */
+    // constructor
     public HistoryPanel(ParkingService service, HistoryService history) {
         if (service == null || history == null) {
             throw new IllegalArgumentException("ParkingService dan HistoryService wajib diisi");
@@ -74,12 +59,12 @@ public final class HistoryPanel extends JPanel {
         countLabel.setFont(UITheme.FONT_REGULAR);
         add(countLabel, BorderLayout.SOUTH);
 
+        // kalau data berubah, tabel dimuat ulang
         service.addListener(() -> PanelSupport.runOnEdt(this::refresh));
         refresh();
     }
 
-    // ---------------------------------------------------------------- UI
-
+    // bagian atas: judul dan filter
     private JPanel buildTop() {
         JPanel top = new JPanel();
         top.setOpaque(false);
@@ -138,6 +123,7 @@ public final class HistoryPanel extends JPanel {
         return top;
     }
 
+    // bagian tabel
     private JScrollPane buildTable() {
         JTable table = PanelSupport.createTable(model);
 
@@ -161,6 +147,7 @@ public final class HistoryPanel extends JPanel {
         return l;
     }
 
+    // isi pilihan jenis kendaraan
     private static String[] typeItems() {
         VehicleType[] types = VehicleType.values();
         String[] items = new String[types.length + 1];
@@ -171,9 +158,7 @@ public final class HistoryPanel extends JPanel {
         return items;
     }
 
-    // ------------------------------------------------------------- logika UI
-
-    /** Memuat ulang tabel sesuai filter saat ini. Harus dipanggil di EDT. */
+    // muat ulang tabel sesuai filter
     public void refresh() {
         VehicleType type = typeBox.getSelectedIndex() <= 0
                 ? null : VehicleType.values()[typeBox.getSelectedIndex() - 1];
@@ -203,6 +188,7 @@ public final class HistoryPanel extends JPanel {
                 : "Menampilkan " + rows.size() + " transaksi.");
     }
 
+    // kosongkan semua filter
     private void resetFilters() {
         plateField.setText("");
         typeBox.setSelectedIndex(0);

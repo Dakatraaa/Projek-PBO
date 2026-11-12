@@ -10,25 +10,17 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 
-/**
- * Layanan baca-saja untuk halaman Riwayat: memfilter transaksi (ACTIVE + DONE) berdasarkan
- * plat, jenis kendaraan, dan status, lalu mengurutkan dari waktu masuk terbaru.
- *
- * <p>Sumber data berupa {@link Supplier} yang dipanggil pada SETIAP pencarian (tanpa cache),
- * sehingga hasil selalu mengikuti state terbaru {@code ParkingService.getHistory()}.
- * Kelas ini tidak mengubah data sumber maupun menyentuh Swing (lapisan terpisah dari UI).
- */
+// untuk mencari dan menyaring riwayat transaksi
 public final class HistoryService {
 
+    // urut dari waktu masuk paling baru
     private static final Comparator<Transaction> NEWEST_FIRST =
             Comparator.comparing(Transaction::getEntryTime, Comparator.reverseOrder())
                     .thenComparing(Transaction::getId, Comparator.reverseOrder());
 
+    // sumber data, dipanggil setiap kali mencari
     private final Supplier<List<Transaction>> allTransactions;
 
-    /**
-     * @param allTransactions penyedia seluruh transaksi (ACTIVE dan DONE)
-     */
     public HistoryService(Supplier<List<Transaction>> allTransactions) {
         if (allTransactions == null) {
             throw new IllegalArgumentException("Sumber transaksi wajib diisi");
@@ -36,15 +28,7 @@ public final class HistoryService {
         this.allTransactions = allTransactions;
     }
 
-    /**
-     * Mencari transaksi.
-     *
-     * @param keyword      potongan plat (substring, tidak peka huruf besar/kecil, spasi diabaikan);
-     *                     null atau kosong berarti tanpa filter plat
-     * @param typeOrNull   filter jenis kendaraan, null berarti semua jenis
-     * @param statusOrNull filter status, null berarti semua status
-     * @return salinan baru, diurutkan waktu masuk terbaru lebih dulu; tidak terhubung ke sumber
-     */
+    // cari berdasarkan plat, jenis, dan status (null = semua)
     public List<Transaction> search(String keyword, VehicleType typeOrNull, TransactionStatus statusOrNull) {
         String needle = normalize(keyword);
         List<Transaction> source = allTransactions.get();
@@ -55,6 +39,7 @@ public final class HistoryService {
                 if (t == null) {
                     continue;
                 }
+                // lewati data yang tidak sesuai filter
                 if (typeOrNull != null && t.getType() != typeOrNull) {
                     continue;
                 }
@@ -71,7 +56,7 @@ public final class HistoryService {
         return result;
     }
 
-    /** Hapus semua whitespace dan ubah ke huruf kapital, sama dengan normalisasi plat. */
+    // hapus spasi dan jadikan huruf besar
     private static String normalize(String keyword) {
         if (keyword == null) {
             return "";

@@ -8,22 +8,18 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
-/**
- * Pembantu internal untuk HistoryPanel dan ActiveVehiclesPanel (milik A3).
- *
- * <p>Gaya visual diambil dari {@link UITheme} dan pemformatan dari
- * {@link com.parkease.util.Formatter} (keduanya milik A2) agar tampilan seragam di seluruh
- * halaman. Kelas ini hanya merangkai komponen; tidak menghitung tarif dan tidak mengubah data.
- */
+// fungsi bantu untuk panel riwayat dan kendaraan aktif
 final class PanelSupport {
 
     private PanelSupport() {
     }
 
+    // ubah status jadi teks bahasa Indonesia
     static String statusLabel(TransactionStatus status) {
         return status == TransactionStatus.ACTIVE ? "Aktif" : "Selesai";
     }
 
+    // label judul halaman
     static JLabel title(String text) {
         JLabel label = new JLabel(text);
         label.setFont(UITheme.FONT_TITLE);
@@ -31,6 +27,7 @@ final class PanelSupport {
         return label;
     }
 
+    // model tabel yang tidak bisa diedit
     static DefaultTableModel readOnlyModel(String... columns) {
         return new DefaultTableModel(columns, 0) {
             @Override
@@ -40,6 +37,7 @@ final class PanelSupport {
         };
     }
 
+    // buat tabel dengan gaya dari UITheme
     static JTable createTable(DefaultTableModel model) {
         JTable table = new JTable(model);
         UITheme.styleTable(table);
@@ -48,7 +46,7 @@ final class PanelSupport {
         return table;
     }
 
-    /** Menjalankan langsung bila sudah di EDT, jika tidak dijadwalkan lewat invokeLater. */
+    // jalankan di thread Swing (EDT)
     static void runOnEdt(Runnable action) {
         if (SwingUtilities.isEventDispatchThread()) {
             action.run();

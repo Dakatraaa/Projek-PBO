@@ -20,25 +20,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * Implementasi {@link DataStore} berbasis berkas CSV lokal (UTF-8).
- *
- * <p>Kebijakan keselamatan data (PRD v2.0 bagian 7):
- * <ul>
- *   <li>{@link #load()} bersifat STRICT: baris rusak atau konflik ACTIVE membuat
- *       load gagal dengan {@link IOException} yang memuat nomor baris. Tidak ada
- *       baris yang dilewati diam-diam dan berkas tidak pernah ditulis ulang oleh load.</li>
- *   <li>{@link #save(List)} memvalidasi snapshot, menulis ke berkas {@code .tmp} di
- *       direktori yang sama, menyalin berkas lama ke {@code .bak}, lalu mengganti
- *       berkas utama (atomic move bila didukung).</li>
- * </ul>
- *
- * <p>Kelas ini hanya mengenal format penyimpanan; aturan bisnis (tarif, alokasi)
- * tetap di service lain sehingga tanggung jawabnya tunggal (encapsulation).
- */
+// class untuk simpan dan baca transaksi dari file csv
 public final class FileDataStore implements DataStore {
 
-    /** Header CSV yang tetap (kompatibel dengan PRD awal). */
+    // baris pertama csv
     static final String HEADER = "id,plate,type,slotCode,entryTime,exitTime,fee,status";
 
     private static final int COLUMN_COUNT = 8;
@@ -52,11 +37,10 @@ public final class FileDataStore implements DataStore {
     private static final Pattern DIGITS_PATTERN = Pattern.compile("^\\d{1,18}$");
     private static final Pattern SLOT_NUMBER_PATTERN = Pattern.compile("^\\d{2}$");
 
+    // lokasi file csv
     private final Path file;
 
-    /**
-     * @param file lokasi berkas CSV, misalnya {@code data/transactions.csv}
-     */
+    // constructor, file tidak boleh null
     public FileDataStore(Path file) {
         if (file == null) {
             throw new IllegalArgumentException("Path berkas wajib diisi");
@@ -64,17 +48,10 @@ public final class FileDataStore implements DataStore {
         this.file = file;
     }
 
-    // ------------------------------------------------------------------ load
-
-    /**
-     * Membaca seluruh transaksi.
-     *
-     * @return daftar transaksi sesuai urutan berkas; kosong jika berkas belum ada atau kosong
-     * @throws IOException jika berkas tidak dapat dibaca atau ada baris rusak/konflik
-     *                     (pesan: "Data transaksi tidak valid pada baris [n]")
-     */
+    // baca semua transaksi, kalau ada baris yang salah langsung error
     @Override
     public synchronized List<Transaction> load() throws IOException {
+        // file belum ada, kembalikan list kosong
         if (!Files.exists(file)) {
             return new ArrayList<>();
         }
@@ -83,6 +60,7 @@ public final class FileDataStore implements DataStore {
             return new ArrayList<>();
         }
 
+        // cek header csv
         String header = stripBom(lines.get(0));
         if (!HEADER.equals(header)) {
             throw invalid(1, new IllegalArgumentException("Header CSV tidak sesuai"));
@@ -91,7 +69,8 @@ public final class FileDataStore implements DataStore {
         List<Transaction> result = new ArrayList<>();
         Checker checker = new Checker();
         for (int i = 1; i < lines.size(); i++) {
-            int lineNo = i + 1; // nomor baris berbasis 1 pada berkas
+            // nomor baris di file (header = baris 1)
+            int lineNo = i + 1;
             try {
                 Transaction t = parseLine(lines.get(i));
                 checker.accept(t);
@@ -107,6 +86,7 @@ public final class FileDataStore implements DataStore {
         return (!s.isEmpty() && s.charAt(0) == '\uFEFF') ? s.substring(1) : s;
     }
 
+    // ubah satu baris csv jadi objek Transaction
     private static Transaction parseLine(String line) {
         String[] c = line.split(SEPARATOR, -1);
         if (c.length != COLUMN_COUNT) {
@@ -122,9 +102,7 @@ public final class FileDataStore implements DataStore {
             long fee = Long.parseLong(c[6]);
             TransactionStatus status = TransactionStatus.valueOf(c[7]);
 
-            // Konstruktor Transaction menormalkan ACTIVE secara diam-diam (exitTime=null, fee=0) dan
-            // melempar NPE untuk DONE tanpa exitTime. Periksa nilai mentah di sini agar CSV yang
-            // tidak konsisten ditolak, bukan "dibetulkan" tanpa sepengetahuan pengguna.
+            // dicek dulu karena Transaction otomatis mengubah data ACTIVE
             if (status == TransactionStatus.ACTIVE && (exit != null || fee != 0)) {
                 throw new IllegalArgumentException("ACTIVE harus tanpa exitTime dan fee 0");
             }
@@ -135,23 +113,16 @@ public final class FileDataStore implements DataStore {
         } catch (DateTimeParseException e) {
             throw new IllegalArgumentException("Format waktu salah", e);
         }
-        // IllegalArgumentException dari valueOf / konstruktor Transaction diteruskan apa adanya.
     }
 
-    // ------------------------------------------------------------------ save
-
-    /**
-     * Menyimpan seluruh transaksi secara aman: validasi, tulis .tmp, backup .bak, ganti berkas.
-     *
-     * @throws IOException jika snapshot tidak valid atau penulisan gagal; berkas utama tetap utuh
-     */
+    // simpan semua transaksi ke file
     @Override
     public synchronized void save(List<Transaction> all) throws IOException {
         if (all == null) {
             throw new IOException("Data transaksi tidak boleh null");
         }
 
-        // 1. Validasi snapshot sebelum menyentuh disk.
+        // cek semua data dulu sebelum menulis ke file
         StringBuilder content = new StringBuilder(HEADER).append('\n');
         Checker checker = new Checker();
         for (int i = 0; i < all.size(); i++) {
@@ -159,35 +130,36 @@ public final class FileDataStore implements DataStore {
             try {
                 checker.accept(t);
             } catch (IllegalArgumentException e) {
-                throw invalid(i + 2, e); // +2: baris 1 adalah header
+                throw invalid(i + 2, e);
             }
             content.append(toLine(t)).append('\n');
         }
 
-        // 2. Siapkan direktori dan berkas sementara di direktori yang sama.
         Path parent = file.toAbsolutePath().getParent();
         if (parent != null) {
             Files.createDirectories(parent);
         }
+        // tulis ke file .tmp dulu, baru diganti ke file asli
         Path tmp = sibling(".tmp");
         Path bak = sibling(".bak");
 
         try {
             Files.writeString(tmp, content.toString(), StandardCharsets.UTF_8);
 
-            // 3. Salin berkas lama ke .bak.
+            // simpan file lama sebagai .bak
             if (Files.isRegularFile(file)) {
                 Files.copy(file, bak, StandardCopyOption.REPLACE_EXISTING);
             }
 
-            // 4. Ganti berkas utama.
             try {
+                // ganti file asli dengan file baru
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException e) {
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (IOException | RuntimeException e) {
-            deleteQuietly(tmp); // berkas utama dibiarkan seperti semula
+            // kalau gagal, hapus file .tmp
+            deleteQuietly(tmp);
             throw e;
         }
     }
@@ -200,10 +172,10 @@ public final class FileDataStore implements DataStore {
         try {
             Files.deleteIfExists(p);
         } catch (IOException ignored) {
-            // gagal membersihkan temp tidak boleh menutupi exception asli
         }
     }
 
+    // ubah Transaction jadi satu baris csv
     private static String toLine(Transaction t) {
         return String.join(SEPARATOR,
                 t.getId(),
@@ -217,21 +189,16 @@ public final class FileDataStore implements DataStore {
     }
 
     private static IOException invalid(int lineNo, Throwable cause) {
-        // Pesan mengikuti PRD bagian 3.2; alasan detail ada pada cause untuk log.
         return new IOException("Data transaksi tidak valid pada baris " + lineNo, cause);
     }
 
-    // ------------------------------------------------------- validasi bersama
-
-    /**
-     * Pemeriksa invariant per transaksi dan konsistensi antar transaksi.
-     * Dipakai oleh load() dan save() agar aturan keduanya identik.
-     */
+    // class untuk cek data valid atau tidak
     private static final class Checker {
         private final Set<String> ids = new HashSet<>();
         private final Set<String> activePlates = new HashSet<>();
         private final Set<String> activeSlots = new HashSet<>();
 
+        // cek satu transaksi, kalau salah lempar error
         void accept(Transaction t) {
             if (t == null) {
                 throw new IllegalArgumentException("Transaksi null");
@@ -274,6 +241,7 @@ public final class FileDataStore implements DataStore {
             }
         }
 
+        // kode slot harus sesuai jenis kendaraan dan tidak lebih dari kapasitas
         private static void checkSlotCode(VehicleType type, String code) {
             String prefix = type.getSlotPrefix() + "-";
             if (code == null || !code.startsWith(prefix)) {

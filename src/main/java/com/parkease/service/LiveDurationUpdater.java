@@ -15,22 +15,7 @@ import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/**
- * Pemicu berkala yang menghitung durasi parkir kendaraan aktif (PRD v2.0 bagian 8.2).
- *
- * <ul>
- *   <li>Satu thread daemon ({@link ScheduledExecutorService}); {@link #start()} dua kali tidak
- *       membuat thread kedua.</li>
- *   <li>Durasi dihitung dari {@link Clock}, bukan counter manual.</li>
- *   <li>Hasil tiap tick berupa {@code List<LiveEntry>} snapshot; tidak mengubah data maupun berkas.</li>
- *   <li>{@link RuntimeException} dari supplier/callback dicatat ke {@link #getLastError()} dan
- *       tick berikutnya tetap berjalan. {@link Error} (mis. OutOfMemoryError) sengaja TIDAK ditelan.</li>
- * </ul>
- *
- * <p><b>Threading:</b> {@code onTick} dipanggil pada thread updater, BUKAN EDT. Callback yang
- * menyentuh komponen Swing wajib memakai {@code SwingUtilities.invokeLater}.
- * Kelas ini tidak mengimpor Swing.
- */
+// menghitung durasi parkir tiap beberapa saat pakai thread terpisah
 public final class LiveDurationUpdater {
 
     private static final Logger LOG = Logger.getLogger(LiveDurationUpdater.class.getName());
@@ -41,16 +26,14 @@ public final class LiveDurationUpdater {
     private final long millis;
     private final Clock clock;
 
-    private ScheduledExecutorService executor; // dijaga oleh monitor this
-    private volatile Object runToken;          // penanda sesi start() yang sedang sah
+    // thread yang menjalankan tick
+    private ScheduledExecutorService executor;
+    // penanda sesi start supaya tick lama diabaikan
+    private volatile Object runToken;
+    // error terakhir (kalau ada)
     private volatile Throwable lastError;
 
-    /**
-     * @param activeSupplier penyedia transaksi ACTIVE (mis. {@code service::getActiveTransactions})
-     * @param onTick         penerima snapshot tiap tick (dipanggil di thread updater)
-     * @param millis         jeda antar tick dalam milidetik (1000 untuk GUI), harus &gt; 0
-     * @param clock          sumber waktu
-     */
+    // constructor, interval harus lebih dari 0
     public LiveDurationUpdater(Supplier<List<Transaction>> activeSupplier,
                                Consumer<List<LiveEntry>> onTick,
                                long millis,
@@ -67,13 +50,14 @@ public final class LiveDurationUpdater {
         this.clock = clock;
     }
 
-    /** Memulai tick (tick pertama segera). Tidak berefek bila sudah berjalan. */
+    // mulai tick, kalau sudah jalan tidak membuat thread baru
     public synchronized void start() {
         if (executor != null) {
             return;
         }
         lastError = null;
         Object token = new Object();
+        // thread daemon supaya tidak menahan program saat ditutup
         ScheduledExecutorService ex = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, THREAD_NAME);
             t.setDaemon(true);
@@ -84,28 +68,27 @@ public final class LiveDurationUpdater {
         ex.scheduleWithFixedDelay(() -> tick(token), 0, millis, TimeUnit.MILLISECONDS);
     }
 
-    /** Menghentikan tick. Aman dipanggil berulang atau sebelum start. Dapat di-start lagi. */
+    // hentikan tick, boleh dipanggil berkali-kali
     public synchronized void stop() {
         if (executor == null) {
             return;
         }
-        runToken = null; // tick yang masih berjalan tidak lagi memanggil callback
+        runToken = null;
         executor.shutdownNow();
         executor = null;
     }
 
+    // true kalau sedang berjalan
     public synchronized boolean isRunning() {
         return executor != null;
     }
 
-    /**
-     * @return exception terakhir dari supplier/callback sejak start() terakhir, atau null.
-     *         Tidak dihapus oleh tick yang sukses.
-     */
+    // ambil error terakhir dari tick
     public Throwable getLastError() {
         return lastError;
     }
 
+    // dijalankan tiap interval: ambil data lalu hitung durasi
     private void tick(Object token) {
         if (runToken != token) {
             return;
@@ -122,17 +105,18 @@ public final class LiveDurationUpdater {
                     }
                 }
             }
-            if (runToken != token) { // stop() terjadi saat menghitung
+            if (runToken != token) {
                 return;
             }
             onTick.accept(List.copyOf(entries));
         } catch (RuntimeException e) {
+            // error dicatat saja, tick berikutnya tetap jalan
             lastError = e;
             LOG.log(Level.WARNING, "Tick LiveDurationUpdater gagal; tick berikutnya tetap berjalan", e);
         }
     }
 
-    /** Durasi tidak pernah negatif walau clock mundur. */
+    // durasi tidak boleh negatif
     private static Duration elapsed(LocalDateTime entry, LocalDateTime now) {
         Duration d = Duration.between(entry, now);
         return d.isNegative() ? Duration.ZERO : d;

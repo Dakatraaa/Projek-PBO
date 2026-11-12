@@ -18,23 +18,10 @@ import java.time.Clock;
 import java.util.Comparator;
 import java.util.List;
 
-/**
- * Halaman Kendaraan Aktif (F05): tabel kendaraan ACTIVE dengan durasi yang bertambah tiap detik.
- *
- * <p>Lifecycle (PRD 8.2): updater HANYA berjalan saat halaman terlihat.
- * {@code MainFrame} wajib memanggil {@link #activate()} ketika kartu ini ditampilkan,
- * {@link #deactivate()} ketika pindah kartu, dan {@link #deactivate()} saat jendela ditutup.
- * Mekanisme ini sengaja tidak bergantung pada addNotify/removeNotify.
- *
- * <p>Threading: callback updater berjalan di thread updater, lalu pembaruan komponen
- * dikirim lewat {@link SwingUtilities#invokeLater}. Tidak ada I/O berkas di sini.
- *
- * <p>Panel tidak menghitung tarif; ia hanya menampilkan durasi dari {@link LiveEntry}.
- * Data baru (check-in/check-out) muncul pada tick berikutnya (paling lama sekitar 1 detik),
- * sehingga tidak diperlukan listener terpisah.
- */
+// halaman kendaraan aktif, durasi bertambah tiap detik
 public final class ActiveVehiclesPanel extends JPanel {
 
+    // update tiap 1 detik
     private static final long TICK_MILLIS = 1000;
     private static final String[] COLUMNS = {"Nomor Polisi", "Jenis", "Slot", "Waktu Masuk", "Durasi"};
     private static final int PLATE_COLUMN = 0;
@@ -46,10 +33,7 @@ public final class ActiveVehiclesPanel extends JPanel {
     private final LiveDurationUpdater updater;
     private volatile boolean active;
 
-    /**
-     * @param service sumber transaksi aktif ({@code getActiveTransactions()})
-     * @param clock   sumber waktu yang sama dengan service
-     */
+    // constructor
     public ActiveVehiclesPanel(ParkingService service, Clock clock) {
         if (service == null || clock == null) {
             throw new IllegalArgumentException("ParkingService dan Clock wajib diisi");
@@ -80,13 +64,13 @@ public final class ActiveVehiclesPanel extends JPanel {
         add(countLabel, BorderLayout.SOUTH);
     }
 
-    /** Dipanggil MainFrame saat halaman ditampilkan. Memulai updater (tick pertama segera). */
+    // dipanggil saat halaman ditampilkan
     public void activate() {
         active = true;
         updater.start();
     }
 
-    /** Dipanggil MainFrame saat pindah halaman atau jendela ditutup. Menghentikan updater. */
+    // dipanggil saat pindah halaman atau program ditutup
     public void deactivate() {
         active = false;
         updater.stop();
@@ -96,25 +80,24 @@ public final class ActiveVehiclesPanel extends JPanel {
         return active;
     }
 
-    // ---------------------------------------------------------------- tick
-
-    /** Berjalan di thread updater; pindahkan pembaruan UI ke EDT. */
+    // dipanggil dari thread lain, jadi update tabel lewat invokeLater
     private void onTick(List<LiveEntry> entries) {
         SwingUtilities.invokeLater(() -> {
-            if (active) { // abaikan tick yang datang sesudah deactivate()
+            if (active) {
                 apply(entries);
             }
         });
     }
 
+    // isi tabel dengan data terbaru
     private void apply(List<LiveEntry> unsorted) {
         List<LiveEntry> entries = unsorted.stream()
                 .sorted(Comparator.comparing(LiveEntry::getEntryTime)
                         .thenComparing(e -> e.getTransaction().getId()))
                 .toList();
 
+        // kalau baris sama, cukup ubah kolom durasi
         if (sameRows(entries)) {
-            // Hanya durasi yang berubah: perbarui sel agar seleksi dan scroll pengguna tetap.
             for (int i = 0; i < entries.size(); i++) {
                 model.setValueAt(Formatter.formatDurationHms(entries.get(i).getDuration()), i, DURATION_COLUMN);
             }
@@ -126,6 +109,7 @@ public final class ActiveVehiclesPanel extends JPanel {
                 : entries.size() + " kendaraan sedang parkir.");
     }
 
+    // cek apakah plat tiap baris masih sama
     private boolean sameRows(List<LiveEntry> entries) {
         if (model.getRowCount() != entries.size()) {
             return false;
@@ -138,6 +122,7 @@ public final class ActiveVehiclesPanel extends JPanel {
         return true;
     }
 
+    // isi ulang tabel, baris yang dipilih tetap dipilih
     private void rebuild(List<LiveEntry> entries) {
         int selected = table.getSelectedRow();
         Object selectedPlate = selected >= 0 ? model.getValueAt(selected, PLATE_COLUMN) : null;
