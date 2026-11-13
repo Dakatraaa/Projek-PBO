@@ -11,11 +11,15 @@ import java.util.Objects;
 
 /** Kerangka navigasi enam halaman; konstruksi dan navigasi wajib pada EDT. */
 public final class MainFrame extends JFrame {
+    private static final String ACTIVE_PAGE = "Kendaraan Aktif";
     private final CardLayout layout = new CardLayout();
     private final JPanel pages = new JPanel(layout);
     private final JLabel heading = new JLabel();
     private final Map<String, JToggleButton> navigation = new LinkedHashMap<>();
     private String currentPage;
+    private Runnable activateActivePage = () -> {};
+    private Runnable deactivateActivePage = () -> {};
+    private boolean activePageRunning;
 
     /** Membuat shell tanpa I/O; panel fungsional dipasang pada tahap integrasi. */
     public MainFrame() {
@@ -102,10 +106,31 @@ public final class MainFrame extends JFrame {
         pages.repaint();
     }
 
+    /** Memasang halaman Kendaraan Aktif beserta lifecycle updater milik panel tersebut. */
+    public void setActiveVehiclesPage(JPanel panel, Runnable activate, Runnable deactivate) {
+        requireEdt();
+        Objects.requireNonNull(panel, "Panel tidak boleh null");
+        Objects.requireNonNull(activate, "Callback activate tidak boleh null");
+        Objects.requireNonNull(deactivate, "Callback deactivate tidak boleh null");
+        boolean visible = ACTIVE_PAGE.equals(currentPage);
+        if (visible) {
+            stopActivePage();
+        }
+        setPage(ACTIVE_PAGE, panel);
+        activateActivePage = activate;
+        deactivateActivePage = deactivate;
+        if (visible) {
+            startActivePage();
+        }
+    }
+
     /** Menampilkan halaman melalui CardLayout pada EDT. */
     public void showPage(String name) {
         requireEdt();
         requirePage(name);
+        if (ACTIVE_PAGE.equals(currentPage) && !ACTIVE_PAGE.equals(name)) {
+            stopActivePage();
+        }
         currentPage = name;
         heading.setText(name);
         navigation.get(name).setSelected(true);
@@ -115,6 +140,33 @@ public final class MainFrame extends JFrame {
             button.setForeground(selected ? UITheme.COLOR_NAVY : Color.WHITE);
         });
         layout.show(pages, name);
+        if (ACTIVE_PAGE.equals(name)) {
+            startActivePage();
+        }
+    }
+
+    /** Menghentikan pembaruan halaman aktif saat jendela ditutup. */
+    @Override
+    public void dispose() {
+        try {
+            stopActivePage();
+        } finally {
+            super.dispose();
+        }
+    }
+
+    private void startActivePage() {
+        if (!activePageRunning) {
+            activePageRunning = true;
+            activateActivePage.run();
+        }
+    }
+
+    private void stopActivePage() {
+        if (activePageRunning) {
+            activePageRunning = false;
+            deactivateActivePage.run();
+        }
     }
 
     private JPanel createPlaceholder(String name) {

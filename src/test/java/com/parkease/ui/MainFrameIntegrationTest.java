@@ -21,12 +21,40 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 /** Memeriksa pemasangan panel A1/A2 dan navigasi pada EDT. */
 class MainFrameIntegrationTest {
+
+    @Test
+    void activePageLifecycleFollowsNavigationAndWindowDisposal() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            MainFrame frame = new MainFrame();
+            AtomicInteger starts = new AtomicInteger();
+            AtomicInteger stops = new AtomicInteger();
+            try {
+                frame.setActiveVehiclesPage(new JPanel(), starts::incrementAndGet,
+                        stops::incrementAndGet);
+                frame.showPage("Kendaraan Aktif");
+                frame.showPage("Kendaraan Aktif");
+                assertEquals(1, starts.get());
+                assertEquals(0, stops.get());
+
+                frame.showPage("Dashboard");
+                assertEquals(1, stops.get());
+                frame.showPage("Kendaraan Aktif");
+                assertEquals(2, starts.get());
+                frame.dispose();
+                assertEquals(2, stops.get());
+            } finally {
+                frame.dispose();
+            }
+        });
+    }
 
     @Test
     void corePanelsReplacePlaceholdersAndNavigationShowsSelectedPage() throws Exception {
