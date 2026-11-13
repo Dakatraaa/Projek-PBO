@@ -1,5 +1,8 @@
 package com.parkease.ui;
 
+import com.parkease.service.ParkingService;
+import com.parkease.service.StatisticsService;
+
 import javax.swing.*;
 import java.awt.*;
 import java.util.LinkedHashMap;
@@ -65,6 +68,17 @@ public final class MainFrame extends JFrame {
         add(sidebar, BorderLayout.WEST);
         add(content, BorderLayout.CENTER);
         showPage("Dashboard");
+    }
+
+    /** Memasang halaman A1/A2 yang telah siap memakai layanan parkir yang sama. */
+    public MainFrame(ParkingService parking, StatisticsService statistics) {
+        this();
+        Objects.requireNonNull(parking, "ParkingService tidak boleh null");
+        Objects.requireNonNull(statistics, "StatisticsService tidak boleh null");
+        setPage("Dashboard", new DashboardPanel(parking, statistics));
+        setPage("Kendaraan Masuk", new EntryPanel(parking));
+        setPage("Slot Parkir", new SlotGridPanel(parking));
+        setPage("Kendaraan Keluar", new ExitPanel(parking));
     }
 
     /** Memasang panel pada salah satu halaman yang telah disepakati. Tidak melakukan I/O. */
