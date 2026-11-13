@@ -1,5 +1,6 @@
 package com.parkease.ui;
 
+import com.parkease.model.ParkingSlot;
 import com.parkease.model.VehicleType;
 import com.parkease.service.ParkingService;
 import com.parkease.service.StatisticsService;
@@ -8,11 +9,13 @@ import com.parkease.util.Formatter;
 import javax.swing.*;
 import java.awt.*;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 /** Ringkasan kapasitas, pendapatan, dan transaksi parkir yang diperbarui lewat listener. */
 public final class DashboardPanel extends JPanel {
+    private final ParkingService parking;
     private final StatisticsService statistics;
     private final JLabel totalValue = valueLabel("dashboard.total");
     private final JLabel freeValue = valueLabel("dashboard.free");
@@ -27,11 +30,11 @@ public final class DashboardPanel extends JPanel {
         if (!SwingUtilities.isEventDispatchThread()) {
             throw new IllegalStateException("Dashboard harus dibuat pada EDT");
         }
-        Objects.requireNonNull(parking, "ParkingService tidak boleh null");
+        this.parking = Objects.requireNonNull(parking, "ParkingService tidak boleh null");
         this.statistics = Objects.requireNonNull(statistics, "StatisticsService tidak boleh null");
         buildLayout();
         refresh();
-        parking.addListener(this::refresh);
+        this.parking.addListener(this::refresh);
     }
 
     /** Membaca ulang statistik dan memperbarui komponen pada EDT. */
@@ -40,9 +43,16 @@ public final class DashboardPanel extends JPanel {
             SwingUtilities.invokeLater(this::refresh);
             return;
         }
-        totalValue.setText(Integer.toString(statistics.totalSlots()));
-        freeValue.setText(Integer.toString(statistics.freeSlots()));
-        usedValue.setText(Integer.toString(statistics.usedSlots()));
+        List<ParkingSlot> slots = parking.getAllSlots();
+        int occupied = 0;
+        for (ParkingSlot slot : slots) {
+            if (slot.isOccupied()) {
+                occupied++;
+            }
+        }
+        totalValue.setText(Integer.toString(slots.size()));
+        freeValue.setText(Integer.toString(slots.size() - occupied));
+        usedValue.setText(Integer.toString(occupied));
         revenueValue.setText(Formatter.formatRupiah(statistics.totalRevenue()));
         completedValue.setText(Integer.toString(statistics.completedCount()));
         averageValue.setText(statistics.averageDurationMinutes() + " menit");
