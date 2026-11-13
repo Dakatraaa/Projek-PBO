@@ -191,6 +191,31 @@ class ParkingServiceTest {
     }
 
     @Test
+    void failedRestoreRollsBackEarlierSlotsAndAllowsCleanRetry() throws Exception {
+        LocalDateTime entry = LocalDateTime.now(clock).minusHours(1);
+        Transaction motor = Transaction.createActive("TRX-00001", "B1AA",
+                VehicleType.MOTOR, "M-01", entry);
+        Transaction car = Transaction.createActive("TRX-00002", "B2AA",
+                VehicleType.MOBIL, "C-01", entry);
+        store.saved = List.of(motor, car);
+        slots.failRestoreAt = 2;
+        service = newService();
+
+        IOException failure = assertThrows(IOException.class, service::init);
+        assertEquals("Data transaksi tidak valid pada baris 3", failure.getMessage());
+        assertTrue(service.getHistory().isEmpty());
+        assertEquals(0, slots.used());
+        assertThrows(ParkingException.class, () -> service.checkIn("B3AA", VehicleType.TRUK));
+        assertEquals(0, store.saves);
+
+        slots.failRestoreAt = 0;
+        service.init();
+        assertEquals(List.of(motor, car), service.getActiveTransactions());
+        assertEquals(2, slots.used());
+        assertEquals("TRX-00003", service.checkIn("B3AA", VehicleType.TRUK).getId());
+    }
+
+    @Test
     void loadFailureAndUninitializedServiceCannotWrite() {
         service = newService();
         assertThrows(ParkingException.class, () -> service.checkIn("B1AA", VehicleType.MOBIL));
@@ -450,6 +475,8 @@ class ParkingServiceTest {
         Vehicle lastVehicle;
         int allocations;
         int restores;
+        int restoreAttempts;
+        int failRestoreAt;
 
         FakeSlots() {
             for (VehicleType type : VehicleType.values()) {
@@ -474,6 +501,10 @@ class ParkingServiceTest {
         }
 
         public void restore(String code, String plate) {
+            restoreAttempts++;
+            if (restoreAttempts == failRestoreAt) {
+                throw new IllegalStateException("Simulasi gagal memulihkan slot");
+            }
             ParkingSlot slot = state.get(code);
             state.put(code, new ParkingSlot(code, slot.getType(), plate));
             restores++;

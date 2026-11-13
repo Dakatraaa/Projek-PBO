@@ -42,7 +42,7 @@ public class ParkingService {
     /**
      * Memuat data dan memulihkan slot sebelum transaksi diizinkan.
      * Pemanggilan ulang setelah sukses tidak memuat atau memulihkan data dua kali.
-     * Jika load gagal, IOException diteruskan dan mutasi tetap diblokir.
+     * Jika load atau pemulihan slot gagal, IOException diteruskan dan mutasi tetap diblokir.
      */
     public void init() throws IOException {
         synchronized (stateLock) {
@@ -50,19 +50,39 @@ public class ParkingService {
                 return;
             }
             List<Transaction> loaded = store.load();
-            transactions.clear();
+            Map<String, Transaction> recovered = new LinkedHashMap<>();
             int maxId = 0;
-
             for (Transaction t : loaded) {
-                transactions.put(t.getId(), t);
+                recovered.put(t.getId(), t);
                 int idNum = parseTrxId(t.getId());
                 if (idNum > maxId) {
                     maxId = idNum;
                 }
+            }
+
+            List<String> restoredCodes = new ArrayList<>();
+            for (int index = 0; index < loaded.size(); index++) {
+                Transaction t = loaded.get(index);
                 if (t.getStatus() == TransactionStatus.ACTIVE) {
-                    slots.restore(t.getSlotCode(), t.getPlate());
+                    try {
+                        slots.restore(t.getSlotCode(), t.getPlate());
+                        restoredCodes.add(t.getSlotCode());
+                    } catch (RuntimeException cause) {
+                        IOException failure = new IOException(
+                                "Data transaksi tidak valid pada baris " + (index + 2), cause);
+                        for (int i = restoredCodes.size() - 1; i >= 0; i--) {
+                            try {
+                                slots.release(restoredCodes.get(i));
+                            } catch (RuntimeException rollbackError) {
+                                failure.addSuppressed(rollbackError);
+                            }
+                        }
+                        throw failure;
+                    }
                 }
             }
+            transactions.clear();
+            transactions.putAll(recovered);
             nextTrxNumber = maxId + 1;
             initialized = true;
         }
