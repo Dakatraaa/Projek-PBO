@@ -109,8 +109,11 @@ public final class MainFrame extends JFrame {
         currentPage = name;
         heading.setText(name);
         navigation.get(name).setSelected(true);
-        navigation.forEach((page, button) -> button.setForeground(
-                page.equals(name) ? UITheme.COLOR_NAVY : Color.WHITE));
+        navigation.forEach((page, button) -> {
+            boolean selected = page.equals(name);
+            button.setBackground(selected ? UITheme.COLOR_CARD_BG : UITheme.COLOR_NAVY);
+            button.setForeground(selected ? UITheme.COLOR_NAVY : Color.WHITE);
+        });
         layout.show(pages, name);
     }
 

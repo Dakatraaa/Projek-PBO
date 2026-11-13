@@ -50,8 +50,13 @@ class MainFrameIntegrationTest {
                 frame.showPage("Slot Parkir");
                 assertTrue(findPage(frame, "Slot Parkir").isVisible());
                 assertFalse(findPage(frame, "Dashboard").isVisible());
+                assertEquals(UITheme.COLOR_CARD_BG, findNavigationButton(frame, "Slot Parkir").getBackground());
+                assertEquals(UITheme.COLOR_NAVY, findNavigationButton(frame, "Slot Parkir").getForeground());
+                assertEquals(UITheme.COLOR_NAVY, findNavigationButton(frame, "Dashboard").getBackground());
+                assertEquals(Color.WHITE, findNavigationButton(frame, "Dashboard").getForeground());
                 frame.showPage("Dashboard");
                 assertTrue(findPage(frame, "Dashboard").isVisible());
+                assertEquals(UITheme.COLOR_CARD_BG, findNavigationButton(frame, "Dashboard").getBackground());
             } finally {
                 frame.dispose();
             }
@@ -119,6 +124,19 @@ class MainFrameIntegrationTest {
             }
             if (child instanceof Container container) {
                 JLabel found = findLabel(container, name);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static JToggleButton findNavigationButton(Container parent, String text) {
+        for (Component child : parent.getComponents()) {
+            if (child instanceof JToggleButton button && text.equals(button.getText())) {
+                return button;
+            }
+            if (child instanceof Container container) {
+                JToggleButton found = findNavigationButton(container, text);
                 if (found != null) return found;
             }
         }
