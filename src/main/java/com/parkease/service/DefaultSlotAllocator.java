@@ -7,17 +7,7 @@ import com.parkease.model.VehicleType;
 
 import java.util.*;
 
-/**
- * Implementasi standar SlotAllocator sesuai PRD Bagian 3, 5.2, dan 6.2.
- * 
- * Aturan Bisnis & Spesifikasi:
- * - 30 slot total: 10 Motor (M-01..M-10), 15 Mobil (C-01..C-15), 5 Truk (T-01..T-05).
- * - Slot bersifat eksklusif untuk jenisnya.
- * - Alokasi selalu memilih slot kosong dengan nomor terkecil.
- * - Slot bersifat immutable; mutasi state dilakukan dengan mengganti snapshot objek baru.
- * - getAllSlots() mengembalikan List.copyOf yang tidak dapat dimodifikasi.
- * - Dilengkapi Java assertion (assert used() + free() == total()) untuk validasi invariant internal (-ea).
- */
+// Implementasi standar SlotAllocator
 public class DefaultSlotAllocator implements SlotAllocator {
 
     private final Map<String, ParkingSlot> slots = new LinkedHashMap<>();
@@ -37,8 +27,8 @@ public class DefaultSlotAllocator implements SlotAllocator {
     }
 
     private void checkInvariant() {
-        assert used() + free() == total() : 
-            String.format("Invariant violated: used(%d) + free(%d) != total(%d)", used(), free(), total());
+        assert used() + free() == total()
+                : String.format("Invariant violated: used(%d) + free(%d) != total(%d)", used(), free(), total());
     }
 
     @Override
@@ -98,7 +88,7 @@ public class DefaultSlotAllocator implements SlotAllocator {
             throw new IllegalArgumentException("Plat tidak boleh null atau kosong untuk restore slot");
         }
 
-        // Pastikan plat tidak terduplikasi di slot lain
+        // memastikan plat tidak terduplikasi di slot lain
         for (Map.Entry<String, ParkingSlot> entry : slots.entrySet()) {
             if (!entry.getKey().equals(slotCode) && entry.getValue().isOccupied() &&
                     entry.getValue().getPlate().equalsIgnoreCase(plate)) {
@@ -145,4 +135,3 @@ public class DefaultSlotAllocator implements SlotAllocator {
         return count;
     }
 }
-

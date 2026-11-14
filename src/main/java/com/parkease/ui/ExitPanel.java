@@ -9,14 +9,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.util.concurrent.ExecutionException;
 
-/**
- * Panel Layanan Kendaraan Keluar (Check-out & Pratinjau Biaya) sesuai PRD Bagian 1.1, 4 (F03, F04), 8.1, 8.2, dan 9.
- * Mengimplementasikan alur:
- * 1. Pencarian plat aktif & pratinjau tarif (previewCheckOut).
- * 2. Konfirmasi check-out dengan parameter expectedFee.
- * 3. Penolakan atomik jika tarif berubah antara saat preview dan checkout (F04).
- * 4. Pemrosesan background aman via SwingWorker dan penonaktifan tombol selama proses.
- */
+// Panel Layanan Kendaraan Keluar (Check-out & Pratinjau Biaya)
 public class ExitPanel extends JPanel {
 
     private final ParkingService parkingService;
@@ -57,7 +50,8 @@ public class ExitPanel extends JPanel {
         titleLabel.setFont(UITheme.FONT_TITLE);
         titleLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
 
-        JLabel subtitleLabel = new JLabel("Pencarian kendaraan aktif, pratinjau tarif durasi nyata, dan penyelesaian pembayaran");
+        JLabel subtitleLabel = new JLabel(
+                "Pencarian kendaraan aktif, pratinjau tarif durasi nyata, dan penyelesaian pembayaran");
         subtitleLabel.setFont(UITheme.FONT_REGULAR);
         subtitleLabel.setForeground(UITheme.COLOR_TEXT_MUTED);
 
@@ -65,12 +59,12 @@ public class ExitPanel extends JPanel {
         headerPanel.add(subtitleLabel, BorderLayout.SOUTH);
         add(headerPanel, BorderLayout.NORTH);
 
-        // Main Content Panel (Search Card & Preview Receipt Card)
+        // Content Panel
         JPanel contentPanel = new JPanel();
         contentPanel.setLayout(new BoxLayout(contentPanel, BoxLayout.Y_AXIS));
         contentPanel.setOpaque(false);
 
-        // Card 1: Input Pencarian Plat
+        // Input Pencarian Plat
         JPanel searchCard = UITheme.createCardPanel();
         searchCard.setLayout(new GridBagLayout());
         GridBagConstraints gbc = new GridBagConstraints();
@@ -100,7 +94,7 @@ public class ExitPanel extends JPanel {
         contentPanel.add(searchCard);
         contentPanel.add(Box.createVerticalStrut(14));
 
-        // Card 2: Hasil Pratinjau Tarif
+        // Hasil Pratinjau Tarif
         previewCard = UITheme.createCardPanel();
         previewCard.setLayout(new BorderLayout(10, 10));
 
@@ -145,7 +139,7 @@ public class ExitPanel extends JPanel {
 
         previewCard.add(detailsGrid, BorderLayout.CENTER);
 
-        // Action Panel Bawah Card
+        // Action Panel
         JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
         actionPanel.setOpaque(false);
 
@@ -220,7 +214,8 @@ public class ExitPanel extends JPanel {
                     slotLabel.setText(preview.getSlotCode());
                     entryTimeLabel.setText(Formatter.formatDisplay(preview.getEntryTime()));
                     exitTimeLabel.setText(Formatter.formatDisplay(preview.getExitTime()));
-                    durationLabel.setText(Formatter.formatDurationDescriptive(preview.getDuration(preview.getExitTime())));
+                    durationLabel
+                            .setText(Formatter.formatDurationDescriptive(preview.getDuration(preview.getExitTime())));
                     totalFeeLabel.setText(Formatter.formatRupiah(preview.getFee()));
 
                     checkOutButton.setEnabled(true);
@@ -230,11 +225,13 @@ public class ExitPanel extends JPanel {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException ex) {
                     Throwable cause = ex.getCause();
-                    String errorMsg = (cause instanceof ParkingException) ? cause.getMessage() : "Kesalahan: " + cause.getMessage();
+                    String errorMsg = (cause instanceof ParkingException) ? cause.getMessage()
+                            : "Kesalahan: " + cause.getMessage();
                     clearPreviewData();
                     statusLabel.setText(errorMsg);
                     statusLabel.setForeground(UITheme.COLOR_DANGER);
-                    JOptionPane.showMessageDialog(ExitPanel.this, errorMsg, "Pencarian Gagal", JOptionPane.WARNING_MESSAGE);
+                    JOptionPane.showMessageDialog(ExitPanel.this, errorMsg, "Pencarian Gagal",
+                            JOptionPane.WARNING_MESSAGE);
                 }
             }
         };
@@ -244,7 +241,8 @@ public class ExitPanel extends JPanel {
 
     private void executeCheckOut() {
         if (verifiedPlate == null || expectedFee == null) {
-            JOptionPane.showMessageDialog(this, "Silakan lakukan pratinjau tarif terlebih dahulu.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Silakan lakukan pratinjau tarif terlebih dahulu.", "Peringatan",
+                    JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -265,30 +263,32 @@ public class ExitPanel extends JPanel {
                     Transaction completed = get();
                     String message = String.format(
                             "Pembayaran Berhasil! Kendaraan Telah Keluar.\n\n" +
-                            "ID Transaksi : %s\n" +
-                            "Nomor Polisi : %s\n" +
-                            "Slot Dilepas : %s\n" +
-                            "Total Bayar  : %s\n" +
-                            "Waktu Keluar : %s",
+                                    "ID Transaksi : %s\n" +
+                                    "Nomor Polisi : %s\n" +
+                                    "Slot Dilepas : %s\n" +
+                                    "Total Bayar  : %s\n" +
+                                    "Waktu Keluar : %s",
                             completed.getId(),
                             completed.getPlate(),
                             completed.getSlotCode(),
                             Formatter.formatRupiah(completed.getFee()),
-                            Formatter.formatDisplay(completed.getExitTime())
-                    );
+                            Formatter.formatDisplay(completed.getExitTime()));
 
-                    JOptionPane.showMessageDialog(ExitPanel.this, message, "Check-out Selesai", JOptionPane.INFORMATION_MESSAGE);
+                    JOptionPane.showMessageDialog(ExitPanel.this, message, "Check-out Selesai",
+                            JOptionPane.INFORMATION_MESSAGE);
                     resetForm();
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException ex) {
                     Throwable cause = ex.getCause();
-                    String errorMsg = (cause instanceof ParkingException) ? cause.getMessage() : "Kesalahan: " + cause.getMessage();
+                    String errorMsg = (cause instanceof ParkingException) ? cause.getMessage()
+                            : "Kesalahan: " + cause.getMessage();
                     statusLabel.setText(errorMsg);
                     statusLabel.setForeground(UITheme.COLOR_DANGER);
 
-                    // Kasus F04: Biaya berubah saat konfirmasi checkout
-                    JOptionPane.showMessageDialog(ExitPanel.this, errorMsg, "Gagal Check-out", JOptionPane.WARNING_MESSAGE);
+                    // Biaya berubah saat konfirmasi checkout
+                    JOptionPane.showMessageDialog(ExitPanel.this, errorMsg, "Gagal Check-out",
+                            JOptionPane.WARNING_MESSAGE);
                     checkOutButton.setEnabled(false);
                 }
             }
@@ -328,4 +328,3 @@ public class ExitPanel extends JPanel {
         }
     }
 }
-

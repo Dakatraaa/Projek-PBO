@@ -12,17 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 
-/**
- * Layanan kalkulasi statistik dan metrik parkir untuk kebutuhan Dashboard dan Ringkasan.
- * Sesuai kontrak PRD Bagian 5.2, 6.4, dan 10.
- * 
- * Aturan Bisnis Statistik:
- * - totalRevenue hanya menghitung transaksi berstatus DONE.
- * - averageDurationMinutes hanya menghitung transaksi berstatus DONE (0 jika belum ada transaksi selesai).
- * - completedCount menghitung transaksi berstatus DONE.
- * - countByType menghitung seluruh transaksi (ACTIVE dan DONE) yang dikelompokkan per jenis kendaraan.
- * - Mengambil transaksi dinamis dari Supplier tanpa penyimpanan cache lokal.
- */
+// Layanan kalkulasi statistik dan metrik parkir untuk kebutuhan Dashboard dan Ringkasan
 public class StatisticsService {
 
     private final SlotAllocator slotAllocator;
@@ -30,7 +20,8 @@ public class StatisticsService {
 
     public StatisticsService(SlotAllocator slotAllocator, Supplier<List<Transaction>> allTransactionsSupplier) {
         this.slotAllocator = Objects.requireNonNull(slotAllocator, "SlotAllocator tidak boleh null");
-        this.allTransactionsSupplier = Objects.requireNonNull(allTransactionsSupplier, "allTransactionsSupplier tidak boleh null");
+        this.allTransactionsSupplier = Objects.requireNonNull(allTransactionsSupplier,
+                "allTransactionsSupplier tidak boleh null");
     }
 
     public int totalSlots() {
@@ -114,4 +105,3 @@ public class StatisticsService {
         return Collections.unmodifiableMap(map);
     }
 }
-

@@ -7,26 +7,22 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
 import java.awt.*;
 
-/**
- * Standar tema desain visual antarmuka Java Swing bersama (PRD Bagian 9 dan 9.1).
- * Menetapkan token warna, tipografi sans-serif sistem, padding konsisten,
- * serta helper factory styling komponen untuk seluruh anggota tim (A1, A2, A3).
- */
+// Standar tema desain visual antarmuka Java Swing dan Menetapkan token warna, tipografi sans-serif sistem, padding konsisten
 public final class UITheme {
 
-    // --- Palet Warna Standar (PRD Bagian 9) ---
-    public static final Color COLOR_NAVY = Color.decode("#163552");       // Sidebar
-    public static final Color COLOR_PRIMARY = Color.decode("#295B8D");    // Tombol Aksi
+    // Warna Standart
+    public static final Color COLOR_NAVY = Color.decode("#163552"); // Sidebar
+    public static final Color COLOR_PRIMARY = Color.decode("#295B8D"); // Tombol Aksi
     public static final Color COLOR_PRIMARY_HOVER = Color.decode("#1F466E");
-    public static final Color COLOR_SUCCESS = Color.decode("#2EA043");    // Slot Kosong / Sukses
-    public static final Color COLOR_DANGER = Color.decode("#DA3633");     // Slot Terisi / Error
-    public static final Color COLOR_BG = Color.decode("#F2F6FA");         // Latar Belakang Panel
-    public static final Color COLOR_CARD_BG = Color.WHITE;                // Latar Kartu
-    public static final Color COLOR_BORDER = Color.decode("#D0D7DE");     // Garis Pemisah / Border
-    public static final Color COLOR_TEXT_MAIN = Color.decode("#1F2328");   // Teks Utama
-    public static final Color COLOR_TEXT_MUTED = Color.decode("#57606A");  // Teks Sekunder
+    public static final Color COLOR_SUCCESS = Color.decode("#2EA043"); // Slot Kosong / Sukses
+    public static final Color COLOR_DANGER = Color.decode("#DA3633"); // Slot Terisi / Error
+    public static final Color COLOR_BG = Color.decode("#F2F6FA"); // Latar Belakang Panel
+    public static final Color COLOR_CARD_BG = Color.WHITE; // Latar Kartu
+    public static final Color COLOR_BORDER = Color.decode("#D0D7DE"); // Garis Pemisah / Border
+    public static final Color COLOR_TEXT_MAIN = Color.decode("#1F2328"); // Teks Utama
+    public static final Color COLOR_TEXT_MUTED = Color.decode("#57606A"); // Teks Sekunder
 
-    // --- Tipografi Sistem Sans-serif (Segoe UI / Dialog) (PRD Bagian 9) ---
+    // Tipografi Sistem Sans serif
     private static final String FONT_FAMILY = getSystemSansSerif();
 
     public static final Font FONT_TITLE = new Font(FONT_FAMILY, Font.BOLD, 20);
@@ -36,17 +32,18 @@ public final class UITheme {
     public static final Font FONT_TABLE = new Font(FONT_FAMILY, Font.PLAIN, 12);
     public static final Font FONT_BADGE = new Font(FONT_FAMILY, Font.BOLD, 11);
 
-    // --- Layout & Dimensi ---
+    // Layout & Dimensi
     public static final int SIDEBAR_WIDTH = 200;
     public static final int PANEL_PADDING = 18;
-    public static final Border BORDER_PANEL = new EmptyBorder(PANEL_PADDING, PANEL_PADDING, PANEL_PADDING, PANEL_PADDING);
+    public static final Border BORDER_PANEL = new EmptyBorder(PANEL_PADDING, PANEL_PADDING, PANEL_PADDING,
+            PANEL_PADDING);
 
     private UITheme() {
-        // Utility class: mencegah instansiasi
+        // mencegah instansiasi
     }
 
     private static String getSystemSansSerif() {
-        String[] preferredFonts = {"Segoe UI", "Inter", "Arial", "Dialog"};
+        String[] preferredFonts = { "Segoe UI", "Inter", "Arial", "Dialog" };
         GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
         String[] available = ge.getAvailableFontFamilyNames();
         for (String pref : preferredFonts) {
@@ -59,23 +56,17 @@ public final class UITheme {
         return "Dialog";
     }
 
-    /**
-     * Membuat panel bergaya kartu (card) dengan latar putih dan border halus.
-     */
+    // Membuat panel dengan latar putih dan border halus
     public static JPanel createCardPanel() {
         JPanel card = new JPanel();
         card.setBackground(COLOR_CARD_BG);
         card.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(COLOR_BORDER, 1),
-                new EmptyBorder(16, 16, 16, 16)
-        ));
+                new EmptyBorder(16, 16, 16, 16)));
         return card;
     }
 
-    /**
-     * Membuat tombol aksi primer (warna solid biru #295B8D atau warna background kustom dengan teks putih jelas).
-     * Menggunakan custom rendering agar warna tombol tetap muncul solid pada Windows Look and Feel.
-     */
+    // Membuat tombol aksi primer
     public static JButton createPrimaryButton(String text) {
         JButton btn = new JButton(text) {
             @Override
@@ -99,8 +90,7 @@ public final class UITheme {
                         g2.setColor(new Color(
                                 Math.min(255, bg.getRed() + 25),
                                 Math.min(255, bg.getGreen() + 25),
-                                Math.min(255, bg.getBlue() + 25)
-                        ));
+                                Math.min(255, bg.getBlue() + 25)));
                     } else {
                         g2.setColor(bg);
                     }
@@ -121,9 +111,7 @@ public final class UITheme {
         return btn;
     }
 
-    /**
-     * Membuat tombol sekunder (warna latar putih dengan garis abu-abu).
-     */
+    // Membuat tombol sekunder
     public static JButton createSecondaryButton(String text) {
         JButton btn = new JButton(text);
         btn.setFont(FONT_BOLD);
@@ -132,15 +120,11 @@ public final class UITheme {
         btn.setFocusPainted(false);
         btn.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(COLOR_BORDER, 1),
-                new EmptyBorder(8, 16, 8, 16)
-        ));
+                new EmptyBorder(8, 16, 8, 16)));
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return btn;
     }
 
-    /**
-     * Menerapkan styling standar ParkEase pada JTable (PRD Bagian 9).
-     */
     public static void styleTable(JTable table) {
         table.setFont(FONT_TABLE);
         table.setRowHeight(28);
@@ -162,4 +146,3 @@ public final class UITheme {
         }
     }
 }
-

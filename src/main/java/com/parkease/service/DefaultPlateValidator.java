@@ -4,11 +4,8 @@ import com.parkease.model.ParkingException;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/**
- * Implementasi standar PlateValidator sesuai PRD Bagian 3.1 dan 3.2.
- * Menangani normalisasi whitespace, standardisasi huruf besar Locale.ROOT,
- * dan validasi regex format nomor polisi Indonesia: ^[A-Z]{1,2}[0-9]{1,4}[A-Z]{0,3}$
- */
+// Menangani normalisasi whitespace, standardisasi huruf besar Locale.ROOT,
+// dan validasi regex format nomor polisi Indonesia: ^[A-Z]{1,2}[0-9]{1,4}[A-Z]{0,3}$
 public class DefaultPlateValidator implements PlateValidator {
 
     private static final Pattern PLATE_PATTERN = Pattern.compile("^[A-Z]{1,2}[0-9]{1,4}[A-Z]{0,3}$");
@@ -19,7 +16,7 @@ public class DefaultPlateValidator implements PlateValidator {
             throw new ParkingException("Nomor polisi wajib diisi");
         }
 
-        // Hapus semua whitespace (\s+) dan ubah ke huruf kapital Locale.ROOT
+        // menghapus semua whitespace (\s+) dan mengubah ke huruf kapital Locale.ROOT
         String normalized = raw.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
 
         if (normalized.isEmpty()) {
@@ -33,4 +30,3 @@ public class DefaultPlateValidator implements PlateValidator {
         return normalized;
     }
 }
-

@@ -13,13 +13,7 @@ import java.awt.*;
 import java.util.*;
 import java.util.List;
 
-/**
- * Panel Visualisasi 30 Slot Parkir sesuai PRD Bagian 4 (F02) dan 9.
- * Mengelompokkan slot per jenis kendaraan (Motor, Mobil, Truk),
- * menampilkan status warna (Hijau/Merah) disertai teks aksesibilitas (Kosong/Terisi),
- * tooltip plat & waktu masuk, serta interaksi klik untuk informasi detail slot.
- * Menerapkan pola Observer via ParkingListener untuk pembaruan data otomatis.
- */
+// Panel Visualisasi 30 Slot Parkir dan Mengelompokkan slot per jenis kendaraan (Motor, Mobil, Truk)
 public class SlotGridPanel extends JPanel implements ParkingListener {
 
     private final ParkingService parkingService;
@@ -46,7 +40,7 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
         setBackground(UITheme.COLOR_BG);
         setBorder(UITheme.BORDER_PANEL);
 
-        // Header Panel & Summary Badges
+        // Header Panel
         JPanel headerPanel = new JPanel(new BorderLayout(8, 8));
         headerPanel.setOpaque(false);
 
@@ -56,7 +50,8 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
         titleLabel.setFont(UITheme.FONT_TITLE);
         titleLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
 
-        JLabel subtitleLabel = new JLabel("Pantau okupansi 30 slot secara real-time. Klik slot untuk informasi lengkap.");
+        JLabel subtitleLabel = new JLabel(
+                "Pantau okupansi 30 slot secara real-time. Klik slot untuk informasi lengkap.");
         subtitleLabel.setFont(UITheme.FONT_REGULAR);
         subtitleLabel.setForeground(UITheme.COLOR_TEXT_MUTED);
 
@@ -64,7 +59,7 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
         titleBox.add(subtitleLabel);
         headerPanel.add(titleBox, BorderLayout.WEST);
 
-        // Badges Ringkasan Slot
+        // Ringkasan Slot
         JPanel summaryPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         summaryPanel.setOpaque(false);
 
@@ -84,7 +79,7 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
 
         add(headerPanel, BorderLayout.NORTH);
 
-        // Main Scrollable Content Panel
+        // Content Panel
         JPanel mainContent = new JPanel();
         mainContent.setLayout(new BoxLayout(mainContent, BoxLayout.Y_AXIS));
         mainContent.setOpaque(false);
@@ -156,7 +151,8 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
             if (slot.isOccupied()) {
                 used++;
             }
-            JButton slotBtn = createSlotButton(slot, plateToTrx.get(slot.getPlate() != null ? slot.getPlate().toUpperCase(Locale.ROOT) : ""));
+            JButton slotBtn = createSlotButton(slot,
+                    plateToTrx.get(slot.getPlate() != null ? slot.getPlate().toUpperCase(Locale.ROOT) : ""));
             slotButtons.put(slot.getCode(), slotBtn);
 
             if (slot.getType() == VehicleType.MOTOR) {
@@ -184,13 +180,12 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
 
         String btnHtml = String.format(
                 "<html><center><b><font size='+1'>%s</font></b><br>" +
-                "<font color='%s'><b>%s</b></font><br>" +
-                "<font size='-1'>%s</font></center></html>",
+                        "<font color='%s'><b>%s</b></font><br>" +
+                        "<font size='-1'>%s</font></center></html>",
                 slot.getCode(),
                 occupied ? "#DA3633" : "#2EA043",
                 statusText,
-                occupied ? plateText : "&nbsp;"
-        );
+                occupied ? plateText : "&nbsp;");
 
         JButton btn = new JButton(btnHtml);
         btn.setFont(UITheme.FONT_REGULAR);
@@ -227,13 +222,16 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
             if (trx != null) {
                 info.append("ID Transaksi : ").append(trx.getId()).append("\n");
                 info.append("Waktu Masuk  : ").append(Formatter.formatDisplay(trx.getEntryTime())).append("\n");
-                info.append("Durasi Jalan : ").append(Formatter.formatDurationDescriptive(trx.getDuration(java.time.LocalDateTime.now()))).append("\n");
+                info.append("Durasi Jalan : ")
+                        .append(Formatter.formatDurationDescriptive(trx.getDuration(java.time.LocalDateTime.now())))
+                        .append("\n");
             }
         } else {
             info.append("Keterangan   : Slot tersedia untuk alokasi kendaraan berikutnya.\n");
         }
 
-        JOptionPane.showMessageDialog(this, info.toString(), "Detail Slot " + slot.getCode(), JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(this, info.toString(), "Detail Slot " + slot.getCode(),
+                JOptionPane.INFORMATION_MESSAGE);
     }
 
     @Override
@@ -241,4 +239,3 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
         refreshSlots();
     }
 }
-

@@ -10,11 +10,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.util.concurrent.ExecutionException;
 
-/**
- * Panel Layanan Kendaraan Masuk (Check-in) sesuai PRD Bagian 4 (F01), 7, 8.2, dan 9.
- * Menggunakan SwingWorker untuk pemrosesan background non-blocking,
- * validasi melalui dialog pesan, dan penonaktifan tombol selama proses.
- */
+// Panel Layanan Kendaraan Masuk (Check-in)
 public class EntryPanel extends JPanel {
 
     private final ParkingService parkingService;
@@ -50,7 +46,7 @@ public class EntryPanel extends JPanel {
         headerPanel.add(subtitleLabel, BorderLayout.SOUTH);
         add(headerPanel, BorderLayout.NORTH);
 
-        // Content Panel (Form Card + Info Card)
+        // Content Panel
         JPanel contentPanel = new JPanel(new GridBagLayout());
         contentPanel.setOpaque(false);
         GridBagConstraints gbc = new GridBagConstraints();
@@ -59,7 +55,7 @@ public class EntryPanel extends JPanel {
         gbc.weightx = 1.0;
         gbc.gridx = 0;
 
-        // Card Form Check-in
+        // Form Check-in
         JPanel formCard = UITheme.createCardPanel();
         formCard.setLayout(new GridBagLayout());
         GridBagConstraints fgbc = new GridBagConstraints();
@@ -92,7 +88,8 @@ public class EntryPanel extends JPanel {
         typeComboBox.setFont(UITheme.FONT_REGULAR);
         typeComboBox.setRenderer(new DefaultListCellRenderer() {
             @Override
-            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected,
+                    boolean cellHasFocus) {
                 super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 if (value instanceof VehicleType vt) {
                     setText(String.format("%s (Kapasitas: %d slot, Tarif Awal: %s)",
@@ -128,7 +125,7 @@ public class EntryPanel extends JPanel {
         gbc.gridy = 0;
         contentPanel.add(formCard, gbc);
 
-        // Panduan Singkat Card
+        // Panduan Singkat
         JPanel infoCard = UITheme.createCardPanel();
         infoCard.setLayout(new BorderLayout(8, 8));
         JLabel infoTitle = new JLabel("Informasi Alokasi Slot Otomatis");
@@ -137,9 +134,8 @@ public class EntryPanel extends JPanel {
 
         JTextArea infoText = new JTextArea(
                 "• Kendaraan baru otomatis mendapatkan nomor slot terendah yang kosong.\n" +
-                "• Kode Slot: Motor (M-01 s/d M-10), Mobil (C-01 s/d C-15), Truk (T-01 s/d T-05).\n" +
-                "• Plat nomor dengan transaksi aktif ganda atau slot yang telah penuh akan ditolak otomatis."
-        );
+                        "• Kode Slot: Motor (M-01 s/d M-10), Mobil (C-01 s/d C-15), Truk (T-01 s/d T-05).\n" +
+                        "• Plat nomor dengan transaksi aktif ganda atau slot yang telah penuh akan ditolak otomatis.");
         infoText.setFont(UITheme.FONT_REGULAR);
         infoText.setForeground(UITheme.COLOR_TEXT_MUTED);
         infoText.setEditable(false);
@@ -153,7 +149,7 @@ public class EntryPanel extends JPanel {
 
         add(contentPanel, BorderLayout.CENTER);
 
-        // Event Listeners
+        // Listeners
         checkInButton.addActionListener(e -> executeCheckIn());
         resetButton.addActionListener(e -> resetForm());
         plateField.addActionListener(e -> executeCheckIn());
@@ -164,16 +160,17 @@ public class EntryPanel extends JPanel {
         VehicleType selectedType = (VehicleType) typeComboBox.getSelectedItem();
 
         if (selectedType == null) {
-            JOptionPane.showMessageDialog(this, "Silakan pilih jenis kendaraan.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Silakan pilih jenis kendaraan.", "Peringatan",
+                    JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        // Nonaktifkan tombol selama proses I/O berlangsung (PRD Bagian 8.2)
+        // Nonaktifkan tombol selama proses I/O berlangsung
         setFormEnabled(false);
         statusLabel.setText("Sedang memproses check-in...");
         statusLabel.setForeground(UITheme.COLOR_PRIMARY);
 
-        // Gunakan SwingWorker agar thread EDT tidak freeze saat menyimpan file (PRD Bagian 8.2)
+        // Gunakan SwingWorker agar thread EDT tidak freeze saat menyimpan file
         SwingWorker<Transaction, Void> worker = new SwingWorker<>() {
             @Override
             protected Transaction doInBackground() throws Exception {
@@ -190,19 +187,19 @@ public class EntryPanel extends JPanel {
 
                     String message = String.format(
                             "Kendaraan Berhasil Check-in!\n\n" +
-                            "ID Transaksi : %s\n" +
-                            "Nomor Polisi : %s\n" +
-                            "Jenis        : %s\n" +
-                            "Slot Parkir  : %s\n" +
-                            "Waktu Masuk  : %s",
+                                    "ID Transaksi : %s\n" +
+                                    "Nomor Polisi : %s\n" +
+                                    "Jenis        : %s\n" +
+                                    "Slot Parkir  : %s\n" +
+                                    "Waktu Masuk  : %s",
                             trx.getId(),
                             trx.getPlate(),
                             trx.getType().getLabel(),
                             trx.getSlotCode(),
-                            Formatter.formatDisplay(trx.getEntryTime())
-                    );
+                            Formatter.formatDisplay(trx.getEntryTime()));
 
-                    JOptionPane.showMessageDialog(EntryPanel.this, message, "Check-in Berhasil", JOptionPane.INFORMATION_MESSAGE);
+                    JOptionPane.showMessageDialog(EntryPanel.this, message, "Check-in Berhasil",
+                            JOptionPane.INFORMATION_MESSAGE);
                     resetForm();
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
@@ -210,10 +207,12 @@ public class EntryPanel extends JPanel {
                     statusLabel.setForeground(UITheme.COLOR_DANGER);
                 } catch (ExecutionException ex) {
                     Throwable cause = ex.getCause();
-                    String errorMsg = (cause instanceof ParkingException) ? cause.getMessage() : "Terjadi kesalahan: " + cause.getMessage();
+                    String errorMsg = (cause instanceof ParkingException) ? cause.getMessage()
+                            : "Terjadi kesalahan: " + cause.getMessage();
                     statusLabel.setText(errorMsg);
                     statusLabel.setForeground(UITheme.COLOR_DANGER);
-                    JOptionPane.showMessageDialog(EntryPanel.this, errorMsg, "Gagal Check-in", JOptionPane.WARNING_MESSAGE);
+                    JOptionPane.showMessageDialog(EntryPanel.this, errorMsg, "Gagal Check-in",
+                            JOptionPane.WARNING_MESSAGE);
                     plateField.requestFocusInWindow();
                 }
             }
@@ -238,4 +237,3 @@ public class EntryPanel extends JPanel {
         typeComboBox.setEnabled(enabled);
     }
 }
-
