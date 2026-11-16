@@ -33,7 +33,9 @@ class DefaultPlateValidatorTest {
             "AD1234",
             "AB1CD",
             "DK9999ZZZ",
-            "R1234A"
+            "R1234A",
+            "PT1234AB",
+            "PY1234AB"
     })
     @DisplayName("Format plat yang sah harus diterima")
     void testValidPlates(String plate) throws ParkingException {
@@ -68,6 +70,15 @@ class DefaultPlateValidatorTest {
     @DisplayName("Format tidak sesuai regex harus melempar 'Format nomor polisi tidak valid'")
     void testInvalidPlateFormatThrowsException(String invalidPlate) {
         ParkingException ex = assertThrows(ParkingException.class, () -> validator.normalizeAndValidate(invalidPlate));
+        assertEquals("Format nomor polisi tidak valid", ex.getMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"O1234AB", "O 1234 AB", "OA1234AB", "X1234AB", "ZZ1234AB"})
+    @DisplayName("Kode wilayah yang tidak terdaftar harus ditolak")
+    void testUnknownRegionCodeThrowsException(String plate) {
+        ParkingException ex = assertThrows(ParkingException.class,
+                () -> validator.normalizeAndValidate(plate));
         assertEquals("Format nomor polisi tidak valid", ex.getMessage());
     }
 }
