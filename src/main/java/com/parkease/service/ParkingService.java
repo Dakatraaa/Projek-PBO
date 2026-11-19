@@ -89,6 +89,18 @@ public class ParkingService {
     }
 
     public Transaction checkIn(String rawPlate, VehicleType type) throws ParkingException {
+        return checkInInternal(rawPlate, type, null);
+    }
+
+    /** Mencatat kendaraan pada slot pilihan operator. */
+    public Transaction checkIn(String rawPlate, VehicleType type, String slotCode) throws ParkingException {
+        if (slotCode == null || slotCode.isBlank()) {
+            throw new ParkingException("Slot parkir wajib dipilih");
+        }
+        return checkInInternal(rawPlate, type, slotCode);
+    }
+
+    private Transaction checkInInternal(String rawPlate, VehicleType type, String slotCode) throws ParkingException {
         Objects.requireNonNull(type, "VehicleType tidak boleh null");
         String normalizedPlate = validator.normalizeAndValidate(rawPlate);
 
@@ -106,7 +118,8 @@ public class ParkingService {
             Vehicle vehicle = VehicleFactory.create(type, normalizedPlate);
             LocalDateTime entryTime = LocalDateTime.now(clock).withNano(0);
             String trxId = String.format(Locale.ROOT, "TRX-%05d", nextTrxNumber);
-            ParkingSlot allocatedSlot = slots.allocate(vehicle);
+            ParkingSlot allocatedSlot = slotCode == null
+                    ? slots.allocate(vehicle) : slots.allocate(vehicle, slotCode);
             newTransaction = Transaction.createActive(trxId, normalizedPlate, type, allocatedSlot.getCode(), entryTime);
 
             transactions.put(trxId, newTransaction);

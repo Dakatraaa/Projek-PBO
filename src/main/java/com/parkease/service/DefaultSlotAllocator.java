@@ -13,7 +13,7 @@ import java.util.*;
  * Aturan Bisnis & Spesifikasi:
  * - 30 slot total: 10 Motor (M-01..M-10), 15 Mobil (C-01..C-15), 5 Truk (T-01..T-05).
  * - Slot bersifat eksklusif untuk jenisnya.
- * - Alokasi selalu memilih slot kosong dengan nomor terkecil.
+ * - Pemilihan slot eksplisit digunakan oleh GUI/CLI; alokasi lama tetap tersedia.
  * - Slot bersifat immutable; mutasi state dilakukan dengan mengganti snapshot objek baru.
  * - getAllSlots() mengembalikan List.copyOf yang tidak dapat dimodifikasi.
  * - Dilengkapi Java assertion (assert used() + free() == total()) untuk validasi invariant internal (-ea).
@@ -41,29 +41,33 @@ public class DefaultSlotAllocator implements SlotAllocator {
             String.format("Invariant violated: used(%d) + free(%d) != total(%d)", used(), free(), total());
     }
 
+    /** Alokasi otomatis lama untuk pemanggil yang belum memilih slot. */
     @Override
     public synchronized ParkingSlot allocate(Vehicle vehicle) throws ParkingException {
         Objects.requireNonNull(vehicle, "Vehicle tidak boleh null");
-        String plate = vehicle.getPlate();
-
-        // Validasi duplikasi plat yang masih parkir di slot
-        for (ParkingSlot slot : slots.values()) {
-            if (slot.isOccupied() && slot.getPlate().equalsIgnoreCase(plate)) {
-                throw new ParkingException("Kendaraan dengan nomor polisi " + plate + " masih parkir");
-            }
-        }
-
-        // Cari slot kosong nomor terkecil untuk jenis kendaraan terkait
-        ParkingSlot targetSlot = null;
+        rejectDuplicatePlate(vehicle.getPlate());
         for (ParkingSlot slot : slots.values()) {
             if (slot.getType() == vehicle.getType() && !slot.isOccupied()) {
-                targetSlot = slot;
-                break;
+                return allocate(vehicle, slot.getCode());
             }
         }
+        throw new ParkingException("Slot untuk " + vehicle.getType().getLabel() + " sudah penuh");
+    }
 
-        if (targetSlot == null) {
-            throw new ParkingException("Slot untuk " + vehicle.getType().getLabel() + " sudah penuh");
+    /** Menempati slot yang dipilih operator secara atomik. */
+    @Override
+    public synchronized ParkingSlot allocate(Vehicle vehicle, String slotCode) throws ParkingException {
+        Objects.requireNonNull(vehicle, "Vehicle tidak boleh null");
+        String plate = vehicle.getPlate();
+
+        rejectDuplicatePlate(plate);
+
+        ParkingSlot targetSlot = slots.get(slotCode);
+        if (targetSlot == null || targetSlot.getType() != vehicle.getType()) {
+            throw new ParkingException("Slot parkir tidak sesuai jenis kendaraan");
+        }
+        if (targetSlot.isOccupied()) {
+            throw new ParkingException("Slot parkir " + slotCode + " sudah terisi");
         }
 
         // Buat snapshot baru immutable
@@ -72,6 +76,14 @@ public class DefaultSlotAllocator implements SlotAllocator {
 
         checkInvariant();
         return occupiedSlot;
+    }
+
+    private void rejectDuplicatePlate(String plate) throws ParkingException {
+        for (ParkingSlot slot : slots.values()) {
+            if (slot.isOccupied() && slot.getPlate().equalsIgnoreCase(plate)) {
+                throw new ParkingException("Kendaraan dengan nomor polisi " + plate + " masih parkir");
+            }
+        }
     }
 
     @Override

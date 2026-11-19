@@ -35,7 +35,7 @@ class ConsoleAppTest {
     @Test
     void menuRunsEntryExitSlotsHistoryAndStatistics() throws Exception {
         parking.init();
-        String output = run("1\n ad 1234 ab \n2\n3\n2\nAD1234AB\ny\n4\n5\n0\n");
+        String output = run("1\n ad 1234 ab \n2\nC-01\n3\n2\nAD1234AB\ny\n4\n5\n0\n");
 
         assertTrue(output.contains("Masuk berhasil: TRX-00001 | AD1234AB | Mobil | C-01"));
         assertTrue(output.contains("C-01 | Mobil | AD1234AB"));
@@ -52,7 +52,7 @@ class ConsoleAppTest {
     @Test
     void declinedCheckoutKeepsTransactionActive() throws Exception {
         parking.init();
-        String output = run("1\nB777XYZ\n1\n2\nB777XYZ\nn\n0\n");
+        String output = run("1\nB777XYZ\n1\nM-01\n2\nB777XYZ\nn\n0\n");
 
         assertTrue(output.contains("Keluar dibatalkan"));
         assertEquals(1, parking.getActiveTransactions().size());

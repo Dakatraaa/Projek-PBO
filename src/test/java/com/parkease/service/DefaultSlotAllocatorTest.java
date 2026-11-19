@@ -62,6 +62,18 @@ class DefaultSlotAllocatorTest {
     }
 
     @Test
+    void selectedSlotCanSkipEarlierSlotsAndRejectWrongOrOccupiedSlot() throws Exception {
+        ParkingSlot chosen = allocator.allocate(new MotorVehicle("AD1234AB"), "M-04");
+        assertEquals("M-04", chosen.getCode());
+        assertFalse(allocator.getAllSlots().get(0).isOccupied());
+        assertEquals("Slot parkir M-04 sudah terisi", assertThrows(ParkingException.class,
+                () -> allocator.allocate(new MotorVehicle("AD2222AB"), "M-04")).getMessage());
+        assertEquals("Slot parkir tidak sesuai jenis kendaraan", assertThrows(ParkingException.class,
+                () -> allocator.allocate(new MotorVehicle("AD3333AB"), "C-01")).getMessage());
+        assertEquals(1, allocator.used());
+    }
+
+    @Test
     @DisplayName("Kapasitas penuh Motor (10) melempar ParkingException 'Slot untuk Motor sudah penuh'")
     void testMotorCapacityFullThrowsException() throws ParkingException {
         for (int i = 1; i <= 10; i++) {

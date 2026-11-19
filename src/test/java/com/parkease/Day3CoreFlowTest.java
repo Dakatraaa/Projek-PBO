@@ -28,6 +28,26 @@ import static org.junit.jupiter.api.Assertions.*;
 class Day3CoreFlowTest {
 
     @Test
+    void selectedSlotIsPersistedAndInvalidSelectionDoesNotSave() throws Exception {
+        MemoryStore store = new MemoryStore();
+        MutableClock clock = new MutableClock();
+        DefaultSlotAllocator slots = new DefaultSlotAllocator();
+        ParkingService parking = createService(slots, store, clock);
+        parking.init();
+
+        Transaction chosen = parking.checkIn("AD1234AB", VehicleType.MOTOR, "M-04");
+        assertEquals("M-04", chosen.getSlotCode());
+        assertFalse(slots.getAllSlots().get(0).isOccupied());
+        assertEquals(1, store.saves);
+        assertThrows(com.parkease.model.ParkingException.class,
+                () -> parking.checkIn("AD2222AB", VehicleType.MOTOR, "M-04"));
+        assertThrows(com.parkease.model.ParkingException.class,
+                () -> parking.checkIn("AD3333AB", VehicleType.MOTOR, "C-01"));
+        assertEquals(1, store.saves);
+        assertEquals(1, parking.getHistory().size());
+    }
+
+    @Test
     void cliCheckoutAndRestartPreserveActiveSlotsHistoryAndNextId() throws Exception {
         MemoryStore store = new MemoryStore();
         MutableClock clock = new MutableClock();
@@ -37,7 +57,7 @@ class Day3CoreFlowTest {
         StatisticsService statistics = new StatisticsService(slots, parking::getHistory);
 
         String entry = run(parking, statistics,
-                "1\n AD 1234 AB \n1\n1\nB 777 XYZ\n2\n1\nad1234ab\n1\n3\n0\n");
+                "1\n AD 1234 AB \n1\nM-01\n1\nB 777 XYZ\n2\nC-01\n1\nad1234ab\n1\nM-02\n3\n0\n");
         assertTrue(entry.contains("Masuk berhasil: TRX-00001 | AD1234AB | Motor | M-01"));
         assertTrue(entry.contains("Masuk berhasil: TRX-00002 | B777XYZ | Mobil | C-01"));
         assertTrue(entry.contains("Gagal: Kendaraan dengan nomor polisi AD1234AB masih parkir"));
@@ -62,7 +82,7 @@ class Day3CoreFlowTest {
         assertFalse(restoredSlots.getAllSlots().get(10).isOccupied());
         String afterRestart = run(restored,
                 new StatisticsService(restoredSlots, restored::getHistory),
-                "1\nB888XYZ\n2\n0\n");
+                "1\nB888XYZ\n2\nC-01\n0\n");
         assertTrue(afterRestart.contains("Masuk berhasil: TRX-00003 | B888XYZ | Mobil | C-01"));
         assertEquals(3, restored.getHistory().size());
         assertEquals(4, store.saves);
@@ -79,6 +99,9 @@ class Day3CoreFlowTest {
         StringBuilder script = new StringBuilder();
         for (int number = 1; number <= 11; number++) {
             script.append("1\nAD").append(number).append("AA\n1\n");
+            if (number <= 10) {
+                script.append(String.format("M-%02d%n", number));
+            }
         }
         script.append("5\n0\n");
         String output = run(parking, new StatisticsService(slots, parking::getHistory), script.toString());

@@ -80,7 +80,21 @@ public final class ConsoleApp {
             output.println("Jenis kendaraan tidak dikenal");
             return;
         }
-        Transaction transaction = parking.checkIn(plate, type);
+        output.println("Slot kosong untuk " + type.getLabel() + ":");
+        boolean available = false;
+        for (ParkingSlot slot : parking.getAllSlots()) {
+            if (slot.getType() == type && !slot.isOccupied()) {
+                output.println("- " + slot.getCode());
+                available = true;
+            }
+        }
+        if (!available) {
+            output.println("Gagal: Slot untuk " + type.getLabel() + " sudah penuh");
+            return;
+        }
+        String slotCode = readLine("Pilih kode slot: ");
+        if (slotCode == null) return;
+        Transaction transaction = parking.checkIn(plate, type, slotCode.trim().toUpperCase(java.util.Locale.ROOT));
         output.printf("Masuk berhasil: %s | %s | %s | %s%n",
                 transaction.getId(), transaction.getPlate(), transaction.getType().getLabel(),
                 transaction.getSlotCode());

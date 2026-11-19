@@ -1,5 +1,13 @@
 # ParkEase
 
+## Perubahan aturan slot setelah PRD v2.0
+
+Saat check-in melalui GUI atau konsol, operator memilih slot kosong sesuai jenis kendaraan.
+Pilihan diperiksa kembali di `ParkingService` dan `SlotAllocator` saat transaksi diproses;
+slot yang sudah terisi atau salah jenis ditolak tanpa menyimpan transaksi.
+Method `allocate(Vehicle)` dan `checkIn(String, VehicleType)` tetap tersedia untuk
+kompatibilitas kode lama, tetapi alur pengguna memakai overload dengan kode slot.
+
 ParkEase adalah sistem manajemen parkir desktop untuk satu lokasi dan satu operator, berdasarkan [PRD v2.0](docs/PRD%20ParkEase%20FInal.pdf). Proyek memakai Java 17, Swing, Maven, JUnit 5, dan penyimpanan CSV lokal.
 
 ## Status

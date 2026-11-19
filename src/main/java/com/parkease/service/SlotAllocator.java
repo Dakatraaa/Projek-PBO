@@ -11,6 +11,10 @@ import java.util.List;
 public interface SlotAllocator {
     /** Memilih slot kosong bernomor terkecil sesuai jenis kendaraan. */
     ParkingSlot allocate(Vehicle vehicle) throws ParkingException;
+    /** Menempati slot pilihan jika sesuai jenis kendaraan dan masih kosong. */
+    default ParkingSlot allocate(Vehicle vehicle, String slotCode) throws ParkingException {
+        throw new ParkingException("Pemilihan slot tidak didukung");
+    }
     /** Melepas slot setelah checkout berhasil. */
     void release(String slotCode);
     /** Memulihkan okupansi slot dari transaksi ACTIVE saat startup. */
