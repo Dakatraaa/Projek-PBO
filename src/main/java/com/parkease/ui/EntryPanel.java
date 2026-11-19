@@ -4,25 +4,41 @@ import com.parkease.model.ParkingException;
 import com.parkease.model.ParkingSlot;
 import com.parkease.model.Transaction;
 import com.parkease.model.VehicleType;
+import com.parkease.service.ParkingListener;
 import com.parkease.service.ParkingService;
 import com.parkease.util.Formatter;
 
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 
 /**
- * Panel Layanan Kendaraan Masuk (Check-in) sesuai PRD Bagian 4 (F01), 7, 8.2, dan 9.
- * Menggunakan SwingWorker untuk pemrosesan background non-blocking,
- * validasi melalui dialog pesan, dan penonaktifan tombol selama proses.
+ * Panel Layanan Kendaraan Masuk (Check-in) sesuai Desain Google Stitch.
+ * Menyediakan form terpusat dengan:
+ * - Sub-header breadcrumb navigasi.
+ * - Input nomor polisi modern.
+ * - Pilihan jenis kendaraan berupa 3 Segmented Toggle Cards (Motor, Mobil, Truk).
+ * - Pilihan slot kosong dan ringkasan ketersediaan secara real-time.
+ * - Eksekusi background via SwingWorker non-blocking.
  */
-public class EntryPanel extends JPanel {
+public class EntryPanel extends JPanel implements ParkingListener {
 
     private final ParkingService parkingService;
 
     private JTextField plateField;
-    private JComboBox<VehicleType> typeComboBox;
+    private VehicleType selectedType = VehicleType.MOBIL; // Default pilihan Mobil seperti di mockup
     private JComboBox<String> slotComboBox;
+
+    private JButton motorBtn;
+    private JButton mobilBtn;
+    private JButton trukBtn;
+
+    private JLabel availabilityTitleLabel;
+    private JLabel availabilityCountLabel;
+    private JLabel allocatedSlotLabel;
+
     private JButton checkInButton;
     private JButton resetButton;
     private JLabel statusLabel;
@@ -30,178 +46,315 @@ public class EntryPanel extends JPanel {
     public EntryPanel(ParkingService parkingService) {
         this.parkingService = parkingService;
         initComponents();
+        this.parkingService.addListener(this);
+        updateAvailabilityPreview();
     }
 
     private void initComponents() {
-        setLayout(new BorderLayout());
+        setLayout(new BorderLayout(0, 16));
         setBackground(UITheme.COLOR_BG);
         setBorder(UITheme.BORDER_PANEL);
 
-        // Header Panel
-        JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setOpaque(false);
-        JLabel titleLabel = new JLabel("Kendaraan Masuk (Check-in)");
-        titleLabel.setFont(UITheme.FONT_TITLE);
-        titleLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
+        // 1. Sub-Header Breadcrumb (Sesuai Gambar 1 Stitch)
+        JPanel subHeader = UITheme.createSubHeader("➔", "Kendaraan Masuk", null);
+        add(subHeader, BorderLayout.NORTH);
 
-        JLabel subtitleLabel = new JLabel("Pencatatan kendaraan baru dan pemilihan slot parkir");
-        subtitleLabel.setFont(UITheme.FONT_REGULAR);
-        subtitleLabel.setForeground(UITheme.COLOR_TEXT_MUTED);
+        // 2. Main Content (Form Card Terpusat)
+        JPanel centerWrapper = new JPanel(new GridBagLayout());
+        centerWrapper.setOpaque(false);
 
-        headerPanel.add(titleLabel, BorderLayout.NORTH);
-        headerPanel.add(subtitleLabel, BorderLayout.SOUTH);
-        add(headerPanel, BorderLayout.NORTH);
-
-        // Content Panel (Form Card + Info Card)
-        JPanel contentPanel = new JPanel(new GridBagLayout());
-        contentPanel.setOpaque(false);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(16, 0, 16, 0);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1.0;
-        gbc.gridx = 0;
-
-        // Card Form Check-in
         JPanel formCard = UITheme.createCardPanel();
-        formCard.setLayout(new GridBagLayout());
-        GridBagConstraints fgbc = new GridBagConstraints();
-        fgbc.insets = new Insets(8, 8, 8, 8);
-        fgbc.fill = GridBagConstraints.HORIZONTAL;
+        formCard.setPreferredSize(new Dimension(680, 540));
+        formCard.setLayout(new BorderLayout(0, 14));
 
-        // Label & Field Nomor Polisi
-        JLabel plateLabel = new JLabel("Nomor Polisi (Plat Kendaraan):");
+        // Judul Form
+        JPanel cardHeader = new JPanel(new BorderLayout());
+        cardHeader.setOpaque(false);
+        JLabel cardTitle = new JLabel("Form Kendaraan Masuk");
+        cardTitle.setFont(UITheme.FONT_TITLE);
+        cardTitle.setForeground(UITheme.COLOR_TEXT_MAIN);
+
+        JSeparator sep = new JSeparator();
+        sep.setForeground(UITheme.COLOR_BORDER);
+
+        cardHeader.add(cardTitle, BorderLayout.NORTH);
+        cardHeader.add(Box.createVerticalStrut(10), BorderLayout.CENTER);
+        cardHeader.add(sep, BorderLayout.SOUTH);
+        formCard.add(cardHeader, BorderLayout.NORTH);
+
+        // Isi Form
+        JPanel formBody = new JPanel();
+        formBody.setLayout(new BoxLayout(formBody, BoxLayout.Y_AXIS));
+        formBody.setOpaque(false);
+
+        // A. Input Nomor Polisi
+        JLabel plateLabel = new JLabel("<html>Nomor Polisi <font color='#EF4444'>*</font></html>");
         plateLabel.setFont(UITheme.FONT_BOLD);
         plateLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
-        fgbc.gridx = 0;
-        fgbc.gridy = 0;
-        fgbc.gridwidth = 2;
-        formCard.add(plateLabel, fgbc);
+        formBody.add(plateLabel);
+        formBody.add(Box.createVerticalStrut(6));
 
-        plateField = new JTextField(20);
+        plateField = new JTextField();
         plateField.setFont(new Font(plateField.getFont().getName(), Font.BOLD, 15));
-        plateField.setToolTipText("Contoh: AD 1234 AB atau B 777 XYZ");
-        fgbc.gridy = 1;
-        formCard.add(plateField, fgbc);
+        plateField.setPreferredSize(new Dimension(Integer.MAX_VALUE, 42));
+        plateField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+        plateField.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(UITheme.COLOR_BORDER_STRONG, 1),
+                new EmptyBorder(8, 12, 8, 12)
+        ));
+        plateField.setToolTipText("Contoh: B 4892 KZA atau AD 1234 AB");
+        formBody.add(plateField);
+        formBody.add(Box.createVerticalStrut(16));
 
-        // Label & Pilihan Jenis Kendaraan
-        JLabel typeLabel = new JLabel("Jenis Kendaraan:");
+        // B. Pilihan Jenis Kendaraan (3 Segmented Cards)
+        JLabel typeLabel = new JLabel("Jenis Kendaraan");
         typeLabel.setFont(UITheme.FONT_BOLD);
         typeLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
-        fgbc.gridy = 2;
-        formCard.add(typeLabel, fgbc);
+        formBody.add(typeLabel);
+        formBody.add(Box.createVerticalStrut(6));
 
-        typeComboBox = new JComboBox<>(VehicleType.values());
-        typeComboBox.setFont(UITheme.FONT_REGULAR);
-        typeComboBox.setRenderer(new DefaultListCellRenderer() {
-            @Override
-            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
-                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-                if (value instanceof VehicleType vt) {
-                    setText(String.format("%s (Kapasitas: %d slot, Tarif Awal: %s)",
-                            vt.getLabel(), vt.getCapacity(), Formatter.formatRupiah(vt.getFirstHourRate())));
-                }
-                return this;
-            }
-        });
-        fgbc.gridy = 3;
-        formCard.add(typeComboBox, fgbc);
+        JPanel typeCardsPanel = new JPanel(new GridLayout(1, 3, 10, 0));
+        typeCardsPanel.setOpaque(false);
+        typeCardsPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
 
-        JLabel slotLabel = new JLabel("Pilih Slot Parkir:");
+        motorBtn = createSegmentedButton("🏍  Motor", VehicleType.MOTOR);
+        mobilBtn = createSegmentedButton("🚗  Mobil", VehicleType.MOBIL);
+        trukBtn = createSegmentedButton("🚚  Truk", VehicleType.TRUK);
+
+        typeCardsPanel.add(motorBtn);
+        typeCardsPanel.add(mobilBtn);
+        typeCardsPanel.add(trukBtn);
+        formBody.add(typeCardsPanel);
+        formBody.add(Box.createVerticalStrut(16));
+
+        JLabel slotLabel = new JLabel("Pilih Slot Parkir");
         slotLabel.setFont(UITheme.FONT_BOLD);
         slotLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
-        fgbc.gridy = 4;
-        formCard.add(slotLabel, fgbc);
-
+        formBody.add(slotLabel);
+        formBody.add(Box.createVerticalStrut(6));
         slotComboBox = new JComboBox<>();
+        slotComboBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
         slotComboBox.setFont(UITheme.FONT_REGULAR);
-        fgbc.gridy = 5;
-        formCard.add(slotComboBox, fgbc);
+        slotComboBox.addActionListener(e -> updateSelectedSlotLabel());
+        formBody.add(slotComboBox);
+        formBody.add(Box.createVerticalStrut(16));
 
-        // Tombol Aksi Check-in & Reset
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        buttonPanel.setOpaque(false);
+        // C. Dua Kartu Info Slot Ketersediaan (Side-by-Side)
+        JPanel infoGrid = new JPanel(new GridLayout(1, 2, 14, 0));
+        infoGrid.setOpaque(false);
+        infoGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 90));
 
-        checkInButton = UITheme.createPrimaryButton("Proses Check-in");
-        resetButton = UITheme.createSecondaryButton("Reset Form");
+        // Kartu Kiri: Ketersediaan Slot
+        JPanel availCard = createMiniCard();
+        availabilityTitleLabel = new JLabel("Ketersediaan Slot Mobil");
+        availabilityTitleLabel.setFont(UITheme.FONT_REGULAR);
+        availabilityTitleLabel.setForeground(UITheme.COLOR_TEXT_MUTED);
 
-        buttonPanel.add(checkInButton);
-        buttonPanel.add(resetButton);
+        availabilityCountLabel = new JLabel("15 / 15 Tersedia");
+        availabilityCountLabel.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, 20));
+        availabilityCountLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
 
-        fgbc.gridy = 6;
-        fgbc.insets = new Insets(16, 8, 8, 8);
-        formCard.add(buttonPanel, fgbc);
+        availCard.add(availabilityTitleLabel, BorderLayout.NORTH);
+        availCard.add(availabilityCountLabel, BorderLayout.CENTER);
+
+        // Kartu Kanan: Slot yang Dialokasikan
+        JPanel allocCard = createMiniBlueCard();
+        JLabel allocTitle = new JLabel("Slot yang Dipilih");
+        allocTitle.setFont(UITheme.FONT_REGULAR);
+        allocTitle.setForeground(UITheme.COLOR_TEXT_MUTED);
+
+        allocatedSlotLabel = new JLabel("C-01");
+        allocatedSlotLabel.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, 22));
+        allocatedSlotLabel.setForeground(UITheme.COLOR_PRIMARY_HOVER);
+
+        allocCard.add(allocTitle, BorderLayout.NORTH);
+        allocCard.add(allocatedSlotLabel, BorderLayout.CENTER);
+
+        infoGrid.add(availCard);
+        infoGrid.add(allocCard);
+        formBody.add(infoGrid);
+        formBody.add(Box.createVerticalStrut(16));
+
+        // D. Tombol Aksi di Bagian Bawah
+        JPanel actionRow = new JPanel(new BorderLayout(10, 0));
+        actionRow.setOpaque(false);
+        actionRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
+
+        checkInButton = UITheme.createPrimaryButton("✓  Proses Kendaraan Masuk");
+        checkInButton.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, 14));
+
+        resetButton = UITheme.createSecondaryButton("Reset");
+        resetButton.setPreferredSize(new Dimension(90, 42));
+
+        actionRow.add(checkInButton, BorderLayout.CENTER);
+        actionRow.add(resetButton, BorderLayout.EAST);
+        formBody.add(actionRow);
 
         // Status Label
         statusLabel = new JLabel(" ");
         statusLabel.setFont(UITheme.FONT_REGULAR);
-        fgbc.gridy = 7;
-        fgbc.insets = new Insets(4, 8, 8, 8);
-        formCard.add(statusLabel, fgbc);
+        formBody.add(Box.createVerticalStrut(6));
+        formBody.add(statusLabel);
 
-        gbc.gridy = 0;
-        contentPanel.add(formCard, gbc);
+        formCard.add(formBody, BorderLayout.CENTER);
+        centerWrapper.add(formCard);
+        add(centerWrapper, BorderLayout.CENTER);
 
-        // Panduan Singkat Card
-        JPanel infoCard = UITheme.createCardPanel();
-        infoCard.setLayout(new BorderLayout(8, 8));
-        JLabel infoTitle = new JLabel("Informasi Pemilihan Slot");
-        infoTitle.setFont(UITheme.FONT_SUBTITLE);
-        infoTitle.setForeground(UITheme.COLOR_PRIMARY);
+        // Event Handlers
+        motorBtn.addActionListener(e -> selectVehicleType(VehicleType.MOTOR));
+        mobilBtn.addActionListener(e -> selectVehicleType(VehicleType.MOBIL));
+        trukBtn.addActionListener(e -> selectVehicleType(VehicleType.TRUK));
 
-        JTextArea infoText = new JTextArea(
-                "• Pilih slot kosong sesuai jenis kendaraan sebelum check-in.\n" +
-                "• Kode Slot: Motor (M-01 s/d M-10), Mobil (C-01 s/d C-15), Truk (T-01 s/d T-05).\n" +
-                "• Plat nomor dengan transaksi aktif ganda atau slot yang telah penuh akan ditolak otomatis."
-        );
-        infoText.setFont(UITheme.FONT_REGULAR);
-        infoText.setForeground(UITheme.COLOR_TEXT_MUTED);
-        infoText.setEditable(false);
-        infoText.setOpaque(false);
-
-        infoCard.add(infoTitle, BorderLayout.NORTH);
-        infoCard.add(infoText, BorderLayout.CENTER);
-
-        gbc.gridy = 1;
-        contentPanel.add(infoCard, gbc);
-
-        add(contentPanel, BorderLayout.CENTER);
-
-        // Event Listeners
         checkInButton.addActionListener(e -> executeCheckIn());
         resetButton.addActionListener(e -> resetForm());
         plateField.addActionListener(e -> executeCheckIn());
-        typeComboBox.addActionListener(e -> refreshSlots());
-        parkingService.addListener(() -> SwingUtilities.invokeLater(this::refreshSlots));
-        refreshSlots();
+
+        // Update styling tombol terseleksi
+        updateSegmentedButtonStyles();
     }
 
-    private void refreshSlots() {
+    private JPanel createMiniCard() {
+        JPanel p = new JPanel(new BorderLayout(0, 4)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(new Color(248, 250, 252));
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                g2.setColor(UITheme.COLOR_BORDER);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        p.setOpaque(false);
+        p.setBorder(new EmptyBorder(12, 14, 12, 14));
+        return p;
+    }
+
+    private JPanel createMiniBlueCard() {
+        JPanel p = new JPanel(new BorderLayout(0, 4)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(UITheme.COLOR_PRIMARY_LIGHT);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                g2.setColor(UITheme.COLOR_PRIMARY_BORDER);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        p.setOpaque(false);
+        p.setBorder(new EmptyBorder(12, 14, 12, 14));
+        return p;
+    }
+
+    private JButton createSegmentedButton(String text, VehicleType type) {
+        JButton btn = new JButton(text);
+        btn.setFont(UITheme.FONT_BOLD);
+        btn.setFocusPainted(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return btn;
+    }
+
+    private void selectVehicleType(VehicleType type) {
+        this.selectedType = type;
+        updateSegmentedButtonStyles();
+        updateAvailabilityPreview();
+    }
+
+    private void updateSegmentedButtonStyles() {
+        styleSingleSegment(motorBtn, selectedType == VehicleType.MOTOR);
+        styleSingleSegment(mobilBtn, selectedType == VehicleType.MOBIL);
+        styleSingleSegment(trukBtn, selectedType == VehicleType.TRUK);
+    }
+
+    private void styleSingleSegment(JButton btn, boolean isSelected) {
+        btn.setContentAreaFilled(false);
+        btn.setOpaque(false);
+
+        if (isSelected) {
+            btn.setBackground(UITheme.COLOR_PRIMARY);
+            btn.setForeground(Color.WHITE);
+            btn.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(UITheme.COLOR_PRIMARY_HOVER, 1),
+                    new EmptyBorder(8, 12, 8, 12)
+            ));
+        } else {
+            btn.setBackground(new Color(241, 245, 249));
+            btn.setForeground(UITheme.COLOR_TEXT_MAIN);
+            btn.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(UITheme.COLOR_BORDER, 1),
+                    new EmptyBorder(8, 12, 8, 12)
+            ));
+        }
+
+        // Custom paint untuk background
+        btn.setUI(new javax.swing.plaf.basic.BasicButtonUI() {
+            @Override
+            public void paint(Graphics g, JComponent c) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                if (isSelected) {
+                    g2.setColor(UITheme.COLOR_PRIMARY);
+                } else {
+                    g2.setColor(new Color(241, 245, 249));
+                }
+                g2.fillRoundRect(0, 0, c.getWidth(), c.getHeight(), 6, 6);
+                g2.dispose();
+                super.paint(g, c);
+            }
+        });
+    }
+
+    public void updateAvailabilityPreview() {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(this::updateAvailabilityPreview);
+            return;
+        }
+
+        List<ParkingSlot> slots = parkingService.getAllSlots();
+        int totalForType = selectedType.getCapacity();
+        int freeForType = 0;
         String previous = (String) slotComboBox.getSelectedItem();
-        VehicleType type = (VehicleType) typeComboBox.getSelectedItem();
         slotComboBox.removeAllItems();
-        for (ParkingSlot slot : parkingService.getAllSlots()) {
-            if (slot.getType() == type && !slot.isOccupied()) {
-                slotComboBox.addItem(slot.getCode());
+
+        for (ParkingSlot s : slots) {
+            if (s.getType() == selectedType && !s.isOccupied()) {
+                freeForType++;
+                slotComboBox.addItem(s.getCode());
             }
         }
+
+        availabilityTitleLabel.setText("Ketersediaan Slot " + selectedType.getLabel());
+        availabilityCountLabel.setText(freeForType + " / " + totalForType + " Tersedia");
         for (int i = 0; i < slotComboBox.getItemCount(); i++) {
             if (slotComboBox.getItemAt(i).equals(previous)) {
                 slotComboBox.setSelectedIndex(i);
                 break;
             }
         }
+        updateSelectedSlotLabel();
+    }
+
+    private void updateSelectedSlotLabel() {
+        String selected = (String) slotComboBox.getSelectedItem();
+        allocatedSlotLabel.setText(selected == null ? "- (Penuh)" : selected + " (Lantai 1)");
     }
 
     private void executeCheckIn() {
         String rawPlate = plateField.getText();
-        VehicleType selectedType = (VehicleType) typeComboBox.getSelectedItem();
-        String selectedSlot = (String) slotComboBox.getSelectedItem();
+        VehicleType type = selectedType;
+        String slotCode = (String) slotComboBox.getSelectedItem();
 
-        if (selectedType == null) {
-            JOptionPane.showMessageDialog(this, "Silakan pilih jenis kendaraan.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+        if (rawPlate == null || rawPlate.isBlank()) {
+            JOptionPane.showMessageDialog(this, "Nomor polisi wajib diisi", "Peringatan", JOptionPane.WARNING_MESSAGE);
+            plateField.requestFocusInWindow();
             return;
         }
-        if (selectedSlot == null) {
+        if (slotCode == null) {
             JOptionPane.showMessageDialog(this, "Slot parkir wajib dipilih", "Peringatan", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -211,11 +364,10 @@ public class EntryPanel extends JPanel {
         statusLabel.setText("Sedang memproses check-in...");
         statusLabel.setForeground(UITheme.COLOR_PRIMARY);
 
-        // Gunakan SwingWorker agar thread EDT tidak freeze saat menyimpan file (PRD Bagian 8.2)
         SwingWorker<Transaction, Void> worker = new SwingWorker<>() {
             @Override
             protected Transaction doInBackground() throws Exception {
-                return parkingService.checkIn(rawPlate, selectedType, selectedSlot);
+                return parkingService.checkIn(rawPlate, type, slotCode);
             }
 
             @Override
@@ -242,6 +394,7 @@ public class EntryPanel extends JPanel {
 
                     JOptionPane.showMessageDialog(EntryPanel.this, message, "Check-in Berhasil", JOptionPane.INFORMATION_MESSAGE);
                     resetForm();
+                    updateAvailabilityPreview();
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                     statusLabel.setText("Proses dibatalkan.");
@@ -262,9 +415,7 @@ public class EntryPanel extends JPanel {
 
     private void resetForm() {
         plateField.setText("");
-        if (typeComboBox.getItemCount() > 0) {
-            typeComboBox.setSelectedIndex(0);
-        }
+        selectVehicleType(VehicleType.MOBIL);
         statusLabel.setText(" ");
         plateField.requestFocusInWindow();
     }
@@ -273,8 +424,14 @@ public class EntryPanel extends JPanel {
         checkInButton.setEnabled(enabled);
         resetButton.setEnabled(enabled);
         plateField.setEnabled(enabled);
-        typeComboBox.setEnabled(enabled);
+        motorBtn.setEnabled(enabled);
+        mobilBtn.setEnabled(enabled);
+        trukBtn.setEnabled(enabled);
         slotComboBox.setEnabled(enabled);
     }
-}
 
+    @Override
+    public void onDataChanged() {
+        updateAvailabilityPreview();
+    }
+}
