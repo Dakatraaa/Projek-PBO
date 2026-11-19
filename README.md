@@ -1,5 +1,7 @@
 # ParkEase
 
+ParkEase adalah sistem manajemen parkir desktop untuk satu lokasi dan satu operator, berdasarkan [PRD v2.0](docs/PRD%20ParkEase%20FInal.pdf). Proyek memakai Java 17, Swing, Maven, JUnit 5, dan penyimpanan CSV lokal.
+
 ## Perubahan aturan slot setelah PRD v2.0
 
 Saat check-in melalui GUI atau konsol, operator memilih slot kosong sesuai jenis kendaraan.
@@ -8,11 +10,9 @@ slot yang sudah terisi atau salah jenis ditolak tanpa menyimpan transaksi.
 Method `allocate(Vehicle)` dan `checkIn(String, VehicleType)` tetap tersedia untuk
 kompatibilitas kode lama, tetapi alur pengguna memakai overload dengan kode slot.
 
-ParkEase adalah sistem manajemen parkir desktop untuk satu lokasi dan satu operator, berdasarkan [PRD v2.0](docs/PRD%20ParkEase%20FInal.pdf). Proyek memakai Java 17, Swing, Maven, JUnit 5, dan penyimpanan CSV lokal.
-
 ## Status
 
-Fondasi Hari 0: model kendaraan dan transaksi, kontrak layanan, struktur Maven, dan tes model. Repository ini juga sudah berisi sebagian implementasi A1/A2 dari pekerjaan sebelumnya; keberadaannya tidak berarti seluruh aplikasi telah terintegrasi. `Main`, CLI, GUI utama, dan storage lengkap masih menunggu tahap berikutnya.
+Branch integrasi memuat modul A1, A2, dan A3. Enam halaman GUI, konsol, dan penyimpanan CSV telah terhubung melalui `Main`. Uji manual GUI dan dokumen pengumpulan akhir masih perlu ditinjau tim.
 
 ## Struktur
 
@@ -36,7 +36,7 @@ mvn clean test
 mvn package
 ```
 
-`pom.xml` memakai `--release 17`, JUnit 5 hanya untuk tes, dan manifest JAR menunjuk ke `com.parkease.Main`. Perintah `java -jar target/parkease-1.0.jar` baru dapat dijalankan setelah `Main` dan modul A3 tersedia pada tahap berikutnya.
+`pom.xml` memakai `--release 17`, JUnit 5 hanya untuk tes, dan manifest JAR menunjuk ke `com.parkease.Main`. Jalankan GUI dengan `java -jar target/parkease-1.0.jar`, atau konsol dengan `java -jar target/parkease-1.0.jar --console`.
 
 ## Pembagian file
 

@@ -5,6 +5,7 @@ import com.parkease.model.VehicleType;
 import com.parkease.service.DefaultFeeCalculator;
 import com.parkease.service.DefaultPlateValidator;
 import com.parkease.service.DefaultSlotAllocator;
+import com.parkease.service.HistoryService;
 import com.parkease.service.ParkingService;
 import com.parkease.service.StatisticsService;
 import com.parkease.storage.DataStore;
@@ -28,6 +29,38 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 /** Memeriksa pemasangan panel A1/A2 dan navigasi pada EDT. */
 class MainFrameIntegrationTest {
+
+    @Test
+    void fullFrameMountsA3PagesAndStopsLiveUpdaterOnNavigation() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless());
+        DefaultSlotAllocator slots = new DefaultSlotAllocator();
+        Clock clock = Clock.fixed(Instant.parse("2026-11-10T01:00:00Z"),
+                ZoneId.of("Asia/Jakarta"));
+        ParkingService parking = new ParkingService(slots, new DefaultFeeCalculator(),
+                new DefaultPlateValidator(), new EmptyStore(), clock);
+        parking.init();
+        StatisticsService statistics = new StatisticsService(slots, parking::getHistory);
+        HistoryService history = new HistoryService(parking::getHistory);
+
+        SwingUtilities.invokeAndWait(() -> {
+            MainFrame frame = new MainFrame(parking, statistics, history, clock);
+            try {
+                assertInstanceOf(HistoryPanel.class, findPage(frame, "Riwayat"));
+                ActiveVehiclesPanel active = assertInstanceOf(ActiveVehiclesPanel.class,
+                        findPage(frame, "Kendaraan Aktif"));
+                assertFalse(active.isActive());
+                frame.showPage("Kendaraan Aktif");
+                assertTrue(active.isActive());
+                frame.showPage("Riwayat");
+                assertFalse(active.isActive());
+                frame.showPage("Kendaraan Aktif");
+                frame.dispose();
+                assertFalse(active.isActive());
+            } finally {
+                frame.dispose();
+            }
+        });
+    }
 
     @Test
     void activePageLifecycleFollowsNavigationAndWindowDisposal() throws Exception {

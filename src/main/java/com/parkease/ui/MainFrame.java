@@ -2,6 +2,9 @@ package com.parkease.ui;
 
 import com.parkease.service.ParkingService;
 import com.parkease.service.StatisticsService;
+import com.parkease.service.HistoryService;
+
+import java.time.Clock;
 
 import javax.swing.*;
 import java.awt.*;
@@ -83,6 +86,17 @@ public final class MainFrame extends JFrame {
         setPage("Kendaraan Masuk", new EntryPanel(parking));
         setPage("Slot Parkir", new SlotGridPanel(parking));
         setPage("Kendaraan Keluar", new ExitPanel(parking));
+    }
+
+    /** Memasang seluruh halaman, termasuk riwayat dan durasi aktif dari modul A3. */
+    public MainFrame(ParkingService parking, StatisticsService statistics,
+                     HistoryService history, Clock clock) {
+        this(parking, statistics);
+        Objects.requireNonNull(history, "HistoryService tidak boleh null");
+        Objects.requireNonNull(clock, "Clock tidak boleh null");
+        ActiveVehiclesPanel active = new ActiveVehiclesPanel(parking, clock);
+        setActiveVehiclesPage(active, active::activate, active::deactivate);
+        setPage("Riwayat", new HistoryPanel(parking, history));
     }
 
     /** Memasang panel pada salah satu halaman yang telah disepakati. Tidak melakukan I/O. */
