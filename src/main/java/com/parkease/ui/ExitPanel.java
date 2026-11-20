@@ -34,9 +34,6 @@ public class ExitPanel extends JPanel {
     private JButton searchButton;
 
     // Komponen Informasi Kendaraan Ditemukan
-    private JLabel statusBadgeLabel;
-    private JPanel statusBadgePanel;
-
     private JLabel valPlateLabel;
     private JLabel valTypeLabel;
     private JLabel valSlotLabel;
@@ -74,54 +71,14 @@ public class ExitPanel extends JPanel {
         setBackground(UITheme.COLOR_BG);
         setBorder(UITheme.BORDER_PANEL);
 
-        // 1. Sub-Header Navigasi & Status Gerbang Responsif
-        JPanel headerCard = new JPanel(new BorderLayout(8, 2)) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(UITheme.COLOR_CARD_BG);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
-                g2.setColor(UITheme.COLOR_BORDER);
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        };
-        headerCard.setOpaque(false);
-        headerCard.setBorder(new EmptyBorder(8, 12, 8, 12));
-
-        JPanel leftHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        leftHeader.setOpaque(false);
-
-        JLabel titleLabel = new JLabel("Kendaraan Keluar");
-        titleLabel.setFont(UITheme.FONT_HEADER);
-        titleLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
-
-        JLabel subtitleLabel = new JLabel("• Loket Pembayaran & Validasi Keluar");
-        subtitleLabel.setFont(UITheme.FONT_REGULAR);
-        subtitleLabel.setForeground(UITheme.COLOR_TEXT_MUTED);
-
-        leftHeader.add(titleLabel);
-        leftHeader.add(subtitleLabel);
-        headerCard.add(leftHeader, BorderLayout.WEST);
-
-        JLabel gateLabel = new JLabel("Gerbang: Siap");
-        gateLabel.setFont(UITheme.FONT_BOLD);
-        gateLabel.setForeground(UITheme.COLOR_SUCCESS_TEXT);
-        JPanel gateBadge = UITheme.createPillBadge(gateLabel, UITheme.COLOR_SUCCESS_BG, UITheme.COLOR_SUCCESS_TEXT, UITheme.COLOR_SUCCESS_BORDER);
-        headerCard.add(gateBadge, BorderLayout.EAST);
-
-        add(headerCard, BorderLayout.NORTH);
-
-        // 2. Bangun Semua Kartu Komponen dengan Layout Solid
+        // 1. Bangun Semua Kartu Komponen (Desain Ringkas ala Dashboard)
         buildSearchCard();
         buildRateCard();
         buildVehicleInfoCard();
-        buildFeeCard();
         buildActionRow();
+        buildFeeCard();
 
-        // 3. Container Utama Responsif
+        // 2. Container Utama Responsif
         contentContainer = new JPanel(new BorderLayout());
         contentContainer.setOpaque(false);
         add(contentContainer, BorderLayout.CENTER);
@@ -216,20 +173,12 @@ public class ExitPanel extends JPanel {
         vehicleInfoCard = UITheme.createCardPanel();
         vehicleInfoCard.setLayout(new BorderLayout(0, 10));
 
-        JPanel vhHeader = new JPanel(new BorderLayout());
-        vhHeader.setOpaque(false);
         JLabel vhTitle = new JLabel("Informasi Kendaraan yang Ditemukan");
         vhTitle.setFont(UITheme.FONT_SUBTITLE);
         vhTitle.setForeground(UITheme.COLOR_TEXT_MAIN);
+        vehicleInfoCard.add(vhTitle, BorderLayout.NORTH);
 
-        statusBadgeLabel = new JLabel("STATUS: BELUM CARI");
-        statusBadgePanel = UITheme.createPillBadge(statusBadgeLabel, new Color(241, 245, 249), UITheme.COLOR_TEXT_MUTED, UITheme.COLOR_BORDER);
-
-        vhHeader.add(vhTitle, BorderLayout.WEST);
-        vhHeader.add(statusBadgePanel, BorderLayout.EAST);
-        vehicleInfoCard.add(vhHeader, BorderLayout.NORTH);
-
-        JPanel infoGrid = new JPanel(new GridLayout(2, 3, 10, 8));
+        JPanel infoGrid = new JPanel(new GridLayout(2, 3, 12, 10));
         infoGrid.setOpaque(false);
 
         valPlateLabel = new JLabel("-");
@@ -284,6 +233,10 @@ public class ExitPanel extends JPanel {
         feeTopRow.add(formulaLabel, BorderLayout.EAST);
         feeCard.add(feeTopRow, BorderLayout.NORTH);
 
+        JPanel feeCenter = new JPanel();
+        feeCenter.setLayout(new BoxLayout(feeCenter, BoxLayout.Y_AXIS));
+        feeCenter.setOpaque(false);
+
         JPanel feeMainRow = new JPanel(new BorderLayout(10, 0));
         feeMainRow.setOpaque(false);
 
@@ -308,32 +261,44 @@ public class ExitPanel extends JPanel {
         totalFeeBigLabel.setForeground(UITheme.COLOR_PRIMARY);
         feeMainRow.add(totalFeeBigLabel, BorderLayout.EAST);
 
-        feeCard.add(feeMainRow, BorderLayout.CENTER);
+        feeCenter.add(feeMainRow);
+        feeCenter.add(Box.createVerticalStrut(10));
+
+        JSeparator sep = new JSeparator();
+        sep.setForeground(UITheme.COLOR_BORDER);
+        feeCenter.add(sep);
+        feeCenter.add(Box.createVerticalStrut(8));
+        feeCenter.add(actionRow);
+
+        feeCard.add(feeCenter, BorderLayout.CENTER);
     }
 
     private void buildActionRow() {
-        actionRow = new JPanel(new BorderLayout(8, 0));
+        actionRow = new JPanel();
+        actionRow.setLayout(new BoxLayout(actionRow, BoxLayout.Y_AXIS));
         actionRow.setOpaque(false);
-        actionRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
 
         notificationLabel = new JLabel(" ");
         notificationLabel.setFont(UITheme.FONT_REGULAR);
+        notificationLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JPanel btnBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         btnBox.setOpaque(false);
+        btnBox.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         resetButton = UITheme.createSecondaryButton("Reset");
-        resetButton.setPreferredSize(new Dimension(90, 38));
+        resetButton.setPreferredSize(new Dimension(84, 36));
 
         checkOutButton = UITheme.createPrimaryButton("Konfirmasi Kendaraan Keluar");
-        checkOutButton.setPreferredSize(new Dimension(240, 38));
+        checkOutButton.setPreferredSize(new Dimension(210, 36));
         checkOutButton.setEnabled(false);
 
         btnBox.add(resetButton);
         btnBox.add(checkOutButton);
 
-        actionRow.add(notificationLabel, BorderLayout.WEST);
-        actionRow.add(btnBox, BorderLayout.EAST);
+        actionRow.add(notificationLabel);
+        actionRow.add(Box.createVerticalStrut(6));
+        actionRow.add(btnBox);
     }
 
     /**
@@ -342,70 +307,75 @@ public class ExitPanel extends JPanel {
     private void rebuildLayout(boolean compact) {
         contentContainer.removeAll();
 
+        ResponsiveScrollPanel scrollContent = new ResponsiveScrollPanel();
+        scrollContent.setLayout(new BoxLayout(scrollContent, BoxLayout.Y_AXIS));
+        scrollContent.setOpaque(false);
+        scrollContent.setBorder(new EmptyBorder(0, 0, 10, 0));
+
         if (compact) {
-            // Sesuai permintaan: Hanya tampilkan Pencarian, Estimasi Biaya, dan Konfirmasi
-            ResponsiveScrollPanel compactBox = new ResponsiveScrollPanel(new BoxLayout(contentContainer, BoxLayout.Y_AXIS));
-            compactBox.setLayout(new BoxLayout(compactBox, BoxLayout.Y_AXIS));
-            compactBox.setOpaque(false);
-            compactBox.setBorder(new EmptyBorder(0, 0, 10, 0));
+            // Mode Compact: Tata letak kartu 1 kolom ke bawah dengan scroll vertikal
+            searchCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+            vehicleInfoCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+            feeCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+            rateCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            scrollContent.add(searchCard);
+            scrollContent.add(Box.createVerticalStrut(10));
+            scrollContent.add(vehicleInfoCard);
+            scrollContent.add(Box.createVerticalStrut(10));
+            scrollContent.add(feeCard);
+            scrollContent.add(Box.createVerticalStrut(10));
+            scrollContent.add(rateCard);
+            scrollContent.add(Box.createVerticalGlue());
+        } else {
+            // Mode Normal: 2 Kolom rapi ala Dashboard (kolom kiri stabil 310px, kanan dinamis)
+            JPanel split = new JPanel(new BorderLayout(12, 0));
+            split.setOpaque(false);
+            split.setAlignmentX(Component.LEFT_ALIGNMENT);
+            split.setMaximumSize(new Dimension(Integer.MAX_VALUE, 400));
+
+            JPanel leftCol = new JPanel() {
+                @Override
+                public Dimension getPreferredSize() {
+                    Dimension d = super.getPreferredSize();
+                    return new Dimension(310, d.height);
+                }
+            };
+            leftCol.setLayout(new BoxLayout(leftCol, BoxLayout.Y_AXIS));
+            leftCol.setOpaque(false);
 
             searchCard.setAlignmentX(Component.LEFT_ALIGNMENT);
-            feeCard.setAlignmentX(Component.LEFT_ALIGNMENT);
-            actionRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+            rateCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+            leftCol.add(searchCard);
+            leftCol.add(Box.createVerticalStrut(10));
+            leftCol.add(rateCard);
 
-            compactBox.add(searchCard);
-            compactBox.add(Box.createVerticalStrut(10));
-            compactBox.add(feeCard);
-            compactBox.add(Box.createVerticalStrut(10));
-            compactBox.add(actionRow);
-
-            JScrollPane scroll = new JScrollPane(compactBox);
-            scroll.setBorder(null);
-            scroll.setOpaque(false);
-            scroll.getViewport().setOpaque(false);
-            scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-            scroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
-            scroll.getVerticalScrollBar().setUnitIncrement(16);
-
-            contentContainer.add(scroll, BorderLayout.CENTER);
-        } else {
-            // Normal: 2 Kolom proporsional (42% kiri, 58% kanan) tanpa scrollbar
-            JPanel split = new JPanel(new GridBagLayout());
-            split.setOpaque(false);
-
-            JPanel leftCol = new JPanel(new BorderLayout(0, 10));
-            leftCol.setOpaque(false);
-            leftCol.add(searchCard, BorderLayout.NORTH);
-            leftCol.add(rateCard, BorderLayout.CENTER);
-
-            JPanel rightCol = new JPanel(new BorderLayout(0, 10));
+            JPanel rightCol = new JPanel();
+            rightCol.setLayout(new BoxLayout(rightCol, BoxLayout.Y_AXIS));
             rightCol.setOpaque(false);
-            rightCol.add(vehicleInfoCard, BorderLayout.NORTH);
 
-            JPanel rightBottom = new JPanel(new BorderLayout(0, 10));
-            rightBottom.setOpaque(false);
-            rightBottom.add(feeCard, BorderLayout.CENTER);
-            rightBottom.add(actionRow, BorderLayout.SOUTH);
-            rightCol.add(rightBottom, BorderLayout.CENTER);
+            vehicleInfoCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+            feeCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+            rightCol.add(vehicleInfoCard);
+            rightCol.add(Box.createVerticalStrut(10));
+            rightCol.add(feeCard);
 
-            GridBagConstraints gbc = new GridBagConstraints();
-            gbc.fill = GridBagConstraints.BOTH;
-            gbc.gridy = 0;
-            gbc.weighty = 1.0;
+            split.add(leftCol, BorderLayout.WEST);
+            split.add(rightCol, BorderLayout.CENTER);
 
-            gbc.gridx = 0;
-            gbc.weightx = 0.42;
-            gbc.insets = new Insets(0, 0, 0, 10);
-            split.add(leftCol, gbc);
-
-            gbc.gridx = 1;
-            gbc.weightx = 0.58;
-            gbc.insets = new Insets(0, 0, 0, 0);
-            split.add(rightCol, gbc);
-
-            contentContainer.add(split, BorderLayout.CENTER);
+            scrollContent.add(split);
+            scrollContent.add(Box.createVerticalGlue());
         }
 
+        JScrollPane scroll = new JScrollPane(scrollContent);
+        scroll.setBorder(null);
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+
+        contentContainer.add(scroll, BorderLayout.CENTER);
         contentContainer.revalidate();
         contentContainer.repaint();
     }
@@ -482,10 +452,6 @@ public class ExitPanel extends JPanel {
                     expectedFee = preview.getFee();
                     verifiedPlate = preview.getPlate();
 
-                    statusBadgeLabel.setText("STATUS: TERDAFTAR");
-                    statusBadgeLabel.setForeground(UITheme.COLOR_SUCCESS_TEXT);
-                    statusBadgePanel.setBackground(UITheme.COLOR_SUCCESS_BG);
-
                     valPlateLabel.setText(preview.getPlate());
                     valTypeLabel.setText(preview.getType().getLabel());
                     valSlotLabel.setText(preview.getSlotCode());
@@ -495,10 +461,10 @@ public class ExitPanel extends JPanel {
 
                     Duration dur = preview.getDuration(preview.getExitTime());
                     long hours = Math.max(1L, (dur.getSeconds() + 3599L) / 3600L);
-                    valDurationLabel.setText(String.format("%s (Dibulatkan %d Jam)", Formatter.formatDurationDescriptive(dur), hours));
+                    valDurationLabel.setText(Formatter.formatDurationDescriptive(dur));
 
                     VehicleType vt = preview.getType();
-                    formulaLabel.setText(String.format("%s x %d Jam", Formatter.formatRupiah(vt.getHourlyRate()), hours));
+                    formulaLabel.setText(String.format("Dibulatkan %d Jam x %s", hours, Formatter.formatRupiah(vt.getHourlyRate())));
                     totalFeeBigLabel.setText("IDR " + Formatter.formatRupiah(preview.getFee()));
 
                     checkOutButton.setEnabled(true);
@@ -585,10 +551,6 @@ public class ExitPanel extends JPanel {
         verifiedPlate = null;
         checkOutButton.setEnabled(false);
 
-        statusBadgeLabel.setText("STATUS: BELUM CARI");
-        statusBadgeLabel.setForeground(UITheme.COLOR_TEXT_MUTED);
-        statusBadgePanel.setBackground(new Color(241, 245, 249));
-
         valPlateLabel.setText("-");
         valTypeLabel.setText("-");
         valSlotLabel.setText("-");
@@ -610,6 +572,9 @@ public class ExitPanel extends JPanel {
     }
 
     private static class ResponsiveScrollPanel extends JPanel implements Scrollable {
+        public ResponsiveScrollPanel() {
+            super();
+        }
         public ResponsiveScrollPanel(LayoutManager layout) {
             super(layout);
         }
