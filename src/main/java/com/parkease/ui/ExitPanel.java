@@ -25,7 +25,7 @@ import java.util.concurrent.ExecutionException;
  */
 public class ExitPanel extends JPanel {
 
-    private static final int COMPACT_WIDTH = 640;
+    private static final int COMPACT_WIDTH = 700;
 
     private final ParkingService parkingService;
 
@@ -282,19 +282,20 @@ public class ExitPanel extends JPanel {
         notificationLabel.setFont(UITheme.FONT_REGULAR);
         notificationLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JPanel btnBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        // Gunakan BorderLayout agar tombol selalu berdampingan dalam satu baris (tidak pernah wrap/hilang)
+        JPanel btnBox = new JPanel(new BorderLayout(8, 0));
         btnBox.setOpaque(false);
         btnBox.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         resetButton = UITheme.createSecondaryButton("Reset");
-        resetButton.setPreferredSize(new Dimension(84, 36));
+        resetButton.setPreferredSize(new Dimension(84, 38));
 
         checkOutButton = UITheme.createPrimaryButton("Konfirmasi Kendaraan Keluar");
-        checkOutButton.setPreferredSize(new Dimension(210, 36));
+        checkOutButton.setPreferredSize(new Dimension(210, 38));
         checkOutButton.setEnabled(false);
 
-        btnBox.add(resetButton);
-        btnBox.add(checkOutButton);
+        btnBox.add(resetButton, BorderLayout.WEST);
+        btnBox.add(checkOutButton, BorderLayout.CENTER);
 
         actionRow.add(notificationLabel);
         actionRow.add(Box.createVerticalStrut(6));
@@ -332,7 +333,7 @@ public class ExitPanel extends JPanel {
             JPanel split = new JPanel(new BorderLayout(12, 0));
             split.setOpaque(false);
             split.setAlignmentX(Component.LEFT_ALIGNMENT);
-            split.setMaximumSize(new Dimension(Integer.MAX_VALUE, 400));
+            split.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
 
             JPanel leftCol = new JPanel() {
                 @Override
