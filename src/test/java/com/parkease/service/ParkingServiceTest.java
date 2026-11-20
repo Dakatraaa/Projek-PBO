@@ -430,6 +430,30 @@ class ParkingServiceTest {
         assertEquals(1, events.get());
     }
 
+    @Test
+    void clearInactiveTransactionsRemovesOnlyDoneTransactions() throws Exception {
+        service.checkIn("B1111AA", VehicleType.MOBIL);
+        clock.advance(Duration.ofHours(2));
+        service.checkIn("B2222BB", VehicleType.MOTOR);
+        clock.advance(Duration.ofHours(1));
+        service.checkOut("B1111AA", 5000L);
+
+        // Sebelum clear: 1 aktif (B2222BB), 1 selesai (B1111AA)
+        int initialEvents = events.get();
+        int removed = service.clearInactiveTransactions();
+        assertEquals(1, removed);
+        assertEquals(initialEvents + 1, events.get());
+        assertTrue(service.findActive("B2222BB").isPresent());
+        assertTrue(service.findActive("B1111AA").isEmpty());
+        assertEquals(1, store.saved.size());
+        assertEquals("B2222BB", store.saved.get(0).getPlate());
+
+        // Pemanggilan kedua ketika tidak ada transaksi selesai mengembalikan 0 tanpa trigger event
+        int secondRemoved = service.clearInactiveTransactions();
+        assertEquals(0, secondRemoved);
+        assertEquals(initialEvents + 1, events.get());
+    }
+
     private static final class MemoryStore implements DataStore {
         List<Transaction> saved = List.of();
         boolean failLoad;

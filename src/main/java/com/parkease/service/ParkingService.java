@@ -39,6 +39,10 @@ public class ParkingService {
         this.clock = Objects.requireNonNull(clock, "Clock tidak boleh null");
     }
 
+    public Clock getClock() {
+        return clock;
+    }
+
     /**
      * Memuat data dan memulihkan slot sebelum transaksi diizinkan.
      * Pemanggilan ulang setelah sukses tidak memuat atau memulihkan data dua kali.
@@ -245,6 +249,40 @@ public class ParkingService {
         synchronized (stateLock) {
             return slots.getAllSlots();
         }
+    }
+
+    /**
+     * Menghapus seluruh riwayat transaksi yang sudah nonaktif/selesai (status != ACTIVE).
+     * Transaksi yang masih aktif parkir dan slot yang ditempati tetap aman dipertahankan.
+     * @return jumlah transaksi nonaktif yang dihapus
+     */
+    public int clearInactiveTransactions() throws ParkingException {
+        int removedCount = 0;
+        synchronized (stateLock) {
+            requireInitialized();
+            List<Transaction> remaining = new ArrayList<>();
+            for (Transaction t : transactions.values()) {
+                if (t.getStatus() == TransactionStatus.ACTIVE) {
+                    remaining.add(t);
+                } else {
+                    removedCount++;
+                }
+            }
+            if (removedCount == 0) {
+                return 0;
+            }
+            try {
+                store.save(remaining);
+            } catch (IOException | RuntimeException e) {
+                throw new ParkingException("Gagal menghapus riwayat transaksi nonaktif", e);
+            }
+            transactions.clear();
+            for (Transaction t : remaining) {
+                transactions.put(t.getId(), t);
+            }
+        }
+        fireDataChanged();
+        return removedCount;
     }
 
     private void requireInitialized() throws ParkingException {

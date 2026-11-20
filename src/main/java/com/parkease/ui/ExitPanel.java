@@ -576,9 +576,6 @@ public class ExitPanel extends JPanel {
         public ResponsiveScrollPanel() {
             super();
         }
-        public ResponsiveScrollPanel(LayoutManager layout) {
-            super(layout);
-        }
         @Override
         public boolean getScrollableTracksViewportWidth() {
             return true;

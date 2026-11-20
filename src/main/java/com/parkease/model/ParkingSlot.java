@@ -1,7 +1,6 @@
 package com.parkease.model;
 
 import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Representasi slot parkir yang bersifat immutable final.
