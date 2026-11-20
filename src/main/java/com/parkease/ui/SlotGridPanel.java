@@ -43,8 +43,7 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
 
     // Komponen Detail Slot Terpilih (Kolom Kanan)
     private JLabel detailCodeLabel;
-    private JPanel detailStatusBadgePanel;
-    private JLabel detailStatusBadgeLabel;
+    private JLabel detailStatusLabel;
     private JLabel detailCategoryLabel;
     private JLabel detailPlateLabel;
     private JLabel detailEntryTimeLabel;
@@ -60,7 +59,7 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
     private JPanel badgesPanel;
 
     private ResponsiveScrollPanel leftGridCard;
-    private JPanel detailCard;
+    private JPanel detailPanel;
     private JPanel contentContainer;
     private boolean isCompact = false;
 
@@ -123,61 +122,87 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
         leftGridCard.add(Box.createVerticalStrut(8));
         leftGridCard.add(createCategorySection("Truk / Bus (5 Slot: T-01 - T-05)", truckGridPanel));
 
-        // 3. Kolom Kanan: Detail Slot Terpilih
-        detailCard = UITheme.createCardPanel();
-        detailCard.setLayout(new BorderLayout(0, 8));
+        // 3. Kolom Kanan: Detail Slot Terpilih (Desain Card Bersih ala Dashboard)
+        detailPanel = new JPanel();
+        detailPanel.setOpaque(false);
+        detailPanel.setLayout(new BoxLayout(detailPanel, BoxLayout.Y_AXIS));
+        detailPanel.setPreferredSize(new Dimension(260, 0));
+        detailPanel.setMinimumSize(new Dimension(240, 0));
 
         JLabel detailTitle = new JLabel("Detail Slot Terpilih");
         detailTitle.setFont(UITheme.FONT_SUBTITLE);
         detailTitle.setForeground(UITheme.COLOR_TEXT_MAIN);
-        detailCard.add(detailTitle, BorderLayout.NORTH);
-
-        JPanel detailBody = new JPanel();
-        detailBody.setLayout(new BoxLayout(detailBody, BoxLayout.Y_AXIS));
-        detailBody.setOpaque(false);
-
-        JPanel slotHeaderRow = new JPanel(new BorderLayout(8, 0));
-        slotHeaderRow.setOpaque(false);
+        detailTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        detailPanel.add(detailTitle);
+        detailPanel.add(Box.createVerticalStrut(8));
 
         detailCodeLabel = new JLabel("-");
-        detailCodeLabel.setFont(new Font(UITheme.FONT_HEADER.getName(), Font.BOLD, 22));
+        detailCodeLabel.setFont(new Font(UITheme.FONT_HEADER.getName(), Font.BOLD, 20));
         detailCodeLabel.setForeground(UITheme.COLOR_PRIMARY_HOVER);
 
-        detailStatusBadgeLabel = new JLabel("Kosong");
-        detailStatusBadgePanel = UITheme.createPillBadge(detailStatusBadgeLabel, UITheme.COLOR_SUCCESS_BG, UITheme.COLOR_SUCCESS_TEXT, UITheme.COLOR_SUCCESS_BORDER);
+        detailStatusLabel = new JLabel("Kosong");
+        detailStatusLabel.setFont(new Font(UITheme.FONT_HEADER.getName(), Font.BOLD, 18));
+        detailStatusLabel.setForeground(UITheme.COLOR_SUCCESS);
 
-        slotHeaderRow.add(detailCodeLabel, BorderLayout.WEST);
-        slotHeaderRow.add(detailStatusBadgePanel, BorderLayout.EAST);
-        detailBody.add(slotHeaderRow);
-        detailBody.add(Box.createVerticalStrut(8));
+        detailCategoryLabel = new JLabel("-");
+        detailCategoryLabel.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, 14));
+        detailCategoryLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
 
-        detailCategoryLabel = createDetailRowValue("-");
-        detailPlateLabel = createDetailRowValue("-");
-        detailPlateLabel.setFont(UITheme.FONT_BOLD);
-        detailEntryTimeLabel = createDetailRowValue("-");
-        detailDurationLabel = createDetailRowValue("-");
+        detailPlateLabel = new JLabel("-");
+        detailPlateLabel.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, 14));
+        detailPlateLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
 
-        detailBody.add(createKvRow("Kategori:", detailCategoryLabel));
-        detailBody.add(Box.createVerticalStrut(4));
-        detailBody.add(createKvRow("Plat Nomor:", detailPlateLabel));
-        detailBody.add(Box.createVerticalStrut(4));
-        detailBody.add(createKvRow("Waktu Masuk:", detailEntryTimeLabel));
-        detailBody.add(Box.createVerticalStrut(4));
-        detailBody.add(createKvRow("Durasi Parkir:", detailDurationLabel));
-        detailBody.add(Box.createVerticalStrut(8));
+        detailEntryTimeLabel = new JLabel("-");
+        detailEntryTimeLabel.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, 12));
+        detailEntryTimeLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
 
-        JSeparator sep = new JSeparator();
-        sep.setForeground(UITheme.COLOR_BORDER);
-        detailBody.add(sep);
-        detailBody.add(Box.createVerticalStrut(6));
+        detailDurationLabel = new JLabel("-");
+        detailDurationLabel.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, 12));
+        detailDurationLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
 
-        JPanel legendRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        // Baris 1: Kode Slot & Status (2 kartu berdampingan seperti dashboard)
+        JPanel row1 = new JPanel(new GridLayout(1, 2, 8, 0));
+        row1.setOpaque(false);
+        row1.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row1.setMaximumSize(new Dimension(Integer.MAX_VALUE, 62));
+        row1.add(createMetricCard("Kode Slot", detailCodeLabel));
+        row1.add(createMetricCard("Status", detailStatusLabel));
+        detailPanel.add(row1);
+        detailPanel.add(Box.createVerticalStrut(8));
+
+        // Baris 2: Kategori & Plat Nomor (2 kartu berdampingan)
+        JPanel row2 = new JPanel(new GridLayout(1, 2, 8, 0));
+        row2.setOpaque(false);
+        row2.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row2.setMaximumSize(new Dimension(Integer.MAX_VALUE, 62));
+        row2.add(createMetricCard("Kategori", detailCategoryLabel));
+        row2.add(createMetricCard("Plat Nomor", detailPlateLabel));
+        detailPanel.add(row2);
+        detailPanel.add(Box.createVerticalStrut(8));
+
+        // Baris 3: Waktu Masuk (1 kartu lebar penuh)
+        JPanel cardEntry = createMetricCard("Waktu Masuk", detailEntryTimeLabel);
+        cardEntry.setAlignmentX(Component.LEFT_ALIGNMENT);
+        cardEntry.setMaximumSize(new Dimension(Integer.MAX_VALUE, 56));
+        detailPanel.add(cardEntry);
+        detailPanel.add(Box.createVerticalStrut(8));
+
+        // Baris 4: Durasi Parkir (1 kartu lebar penuh)
+        JPanel cardDuration = createMetricCard("Durasi Parkir", detailDurationLabel);
+        cardDuration.setAlignmentX(Component.LEFT_ALIGNMENT);
+        cardDuration.setMaximumSize(new Dimension(Integer.MAX_VALUE, 56));
+        detailPanel.add(cardDuration);
+        detailPanel.add(Box.createVerticalStrut(10));
+
+        // Baris 5: Legend (Kosong / Isi)
+        JPanel legendRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         legendRow.setOpaque(false);
+        legendRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        legendRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
         legendRow.add(createLegendItem(UITheme.COLOR_SUCCESS, "Kosong"));
-        legendRow.add(createLegendItem(UITheme.COLOR_DANGER, "Terisi"));
-        detailBody.add(legendRow);
-
-        detailCard.add(detailBody, BorderLayout.CENTER);
+        legendRow.add(createLegendItem(UITheme.COLOR_DANGER, "Isi"));
+        detailPanel.add(legendRow);
+        detailPanel.add(Box.createVerticalGlue());
 
         // 4. Container Konten Utama
         contentContainer = new JPanel(new BorderLayout());
@@ -239,7 +264,7 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
             scroll.getVerticalScrollBar().setUnitIncrement(16);
             contentContainer.add(scroll, BorderLayout.CENTER);
         } else {
-            // Normal: 2 Kolom proporsional (65% kiri, 35% kanan) tanpa scrollbar
+            // Normal: 2 Kolom (kiri grid responsif, kanan detail compact ala dashboard)
             JPanel split = new JPanel(new GridBagLayout());
             split.setOpaque(false);
 
@@ -249,14 +274,14 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
             gbc.weighty = 1.0;
 
             gbc.gridx = 0;
-            gbc.weightx = 0.65;
-            gbc.insets = new Insets(0, 0, 0, 10);
+            gbc.weightx = 1.0;
+            gbc.insets = new Insets(0, 0, 0, 12);
             split.add(leftGridCard, gbc);
 
             gbc.gridx = 1;
-            gbc.weightx = 0.35;
+            gbc.weightx = 0.0;
             gbc.insets = new Insets(0, 0, 0, 0);
-            split.add(detailCard, gbc);
+            split.add(detailPanel, gbc);
 
             contentContainer.add(split, BorderLayout.CENTER);
         }
@@ -279,22 +304,18 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
         return section;
     }
 
-    private JPanel createKvRow(String label, JLabel value) {
-        JPanel row = new JPanel(new BorderLayout(6, 0));
-        row.setOpaque(false);
-        JLabel l = new JLabel(label);
-        l.setFont(UITheme.FONT_REGULAR);
-        l.setForeground(UITheme.COLOR_TEXT_MUTED);
-        row.add(l, BorderLayout.WEST);
-        row.add(value, BorderLayout.EAST);
-        return row;
-    }
+    private JPanel createMetricCard(String title, JLabel value) {
+        JPanel card = UITheme.createCardPanel();
+        card.setLayout(new BorderLayout(0, 4));
+        card.setBorder(new EmptyBorder(8, 12, 8, 12));
 
-    private JLabel createDetailRowValue(String text) {
-        JLabel l = new JLabel(text);
-        l.setFont(UITheme.FONT_REGULAR);
-        l.setForeground(UITheme.COLOR_TEXT_MAIN);
-        return l;
+        JLabel heading = new JLabel(title);
+        heading.setFont(UITheme.FONT_REGULAR);
+        heading.setForeground(UITheme.COLOR_TEXT_MUTED);
+
+        card.add(heading, BorderLayout.NORTH);
+        card.add(value, BorderLayout.CENTER);
+        return card;
     }
 
     private JPanel createLegendItem(Color dotColor, String desc) {
@@ -390,7 +411,7 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
     private JButton createSlotCardButton(ParkingSlot slot, Transaction trx) {
         boolean occupied = slot.isOccupied();
         String code = slot.getCode();
-        String statusText = occupied ? "TERISI" : "KOSONG";
+        String statusText = occupied ? "ISI" : "KOSONG";
         String plateText = occupied ? slot.getPlate() : "";
 
         JButton btn = new JButton() {
@@ -492,11 +513,11 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
 
         boolean occupied = slot.isOccupied();
         if (occupied) {
-            detailStatusBadgeLabel.setText("Terisi");
-            detailStatusBadgeLabel.setForeground(UITheme.COLOR_DANGER_TEXT);
-            detailStatusBadgePanel.setBackground(UITheme.COLOR_DANGER_BG);
+            detailStatusLabel.setText("Isi");
+            detailStatusLabel.setForeground(UITheme.COLOR_DANGER);
 
-            detailPlateLabel.setText(slot.getPlate());
+            detailPlateLabel.setText(slot.getPlate() != null && !slot.getPlate().isBlank() ? slot.getPlate() : "-");
+            detailPlateLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
             if (trx != null) {
                 detailEntryTimeLabel.setText(Formatter.formatDisplay(trx.getEntryTime()));
                 detailDurationLabel.setText(Formatter.formatDurationDescriptive(trx.getDuration(java.time.LocalDateTime.now())));
@@ -504,18 +525,19 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
                 detailEntryTimeLabel.setText("Sedang Aktif");
                 detailDurationLabel.setText("-");
             }
+            detailEntryTimeLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
+            detailDurationLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
         } else {
-            detailStatusBadgeLabel.setText("Tersedia");
-            detailStatusBadgeLabel.setForeground(UITheme.COLOR_SUCCESS_TEXT);
-            detailStatusBadgePanel.setBackground(UITheme.COLOR_SUCCESS_BG);
+            detailStatusLabel.setText("Kosong");
+            detailStatusLabel.setForeground(UITheme.COLOR_SUCCESS);
 
             detailPlateLabel.setText("-");
+            detailPlateLabel.setForeground(UITheme.COLOR_TEXT_MUTED);
             detailEntryTimeLabel.setText("-");
+            detailEntryTimeLabel.setForeground(UITheme.COLOR_TEXT_MUTED);
             detailDurationLabel.setText("-");
+            detailDurationLabel.setForeground(UITheme.COLOR_TEXT_MUTED);
         }
-
-        detailStatusBadgePanel.revalidate();
-        detailStatusBadgePanel.repaint();
     }
 
     @Override
