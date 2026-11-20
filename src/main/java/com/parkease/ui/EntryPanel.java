@@ -429,7 +429,6 @@ public class EntryPanel extends JPanel implements ParkingListener {
 
                     JOptionPane.showMessageDialog(EntryPanel.this, message, "Check-in Berhasil", JOptionPane.INFORMATION_MESSAGE);
                     resetForm();
-                    updateAvailabilityPreview();
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                     statusLabel.setText("Proses dibatalkan.");
@@ -450,7 +449,7 @@ public class EntryPanel extends JPanel implements ParkingListener {
 
     private void resetForm() {
         plateField.setText("");
-        selectVehicleType(VehicleType.MOBIL);
+        updateAvailabilityPreview();
         statusLabel.setText(" ");
         plateField.requestFocusInWindow();
     }
