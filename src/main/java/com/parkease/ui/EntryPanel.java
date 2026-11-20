@@ -51,21 +51,38 @@ public class EntryPanel extends JPanel implements ParkingListener {
     }
 
     private void initComponents() {
-        setLayout(new BorderLayout(0, 16));
+        setLayout(new BorderLayout(0, 10));
         setBackground(UITheme.COLOR_BG);
         setBorder(UITheme.BORDER_PANEL);
 
-        // 1. Sub-Header Breadcrumb (Sesuai Gambar 1 Stitch)
-        JPanel subHeader = UITheme.createSubHeader("➔", "Kendaraan Masuk", null);
+        // 1. Sub-Header Breadcrumb
+        JPanel subHeader = UITheme.createSubHeader(null, "Kendaraan Masuk", null);
         add(subHeader, BorderLayout.NORTH);
 
-        // 2. Main Content (Form Card Terpusat)
-        JPanel centerWrapper = new JPanel(new GridBagLayout());
+        // 2. Main Content (Form Card Terpusat dan Responsif)
+        ResponsiveScrollPanel centerWrapper = new ResponsiveScrollPanel(new GridBagLayout());
         centerWrapper.setOpaque(false);
 
-        JPanel formCard = UITheme.createCardPanel();
-        formCard.setPreferredSize(new Dimension(680, 540));
-        formCard.setLayout(new BorderLayout(0, 14));
+        JPanel formCard = new JPanel(new BorderLayout(0, 12)) {
+            @Override
+            public Dimension getMaximumSize() {
+                Dimension d = super.getMaximumSize();
+                return new Dimension(680, d.height);
+            }
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(UITheme.COLOR_CARD_BG);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
+                g2.setColor(UITheme.COLOR_BORDER);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        formCard.setOpaque(false);
+        formCard.setBorder(new EmptyBorder(16, 18, 16, 18));
 
         // Judul Form
         JPanel cardHeader = new JPanel(new BorderLayout());
@@ -117,9 +134,9 @@ public class EntryPanel extends JPanel implements ParkingListener {
         typeCardsPanel.setOpaque(false);
         typeCardsPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
 
-        motorBtn = createSegmentedButton("🏍  Motor", VehicleType.MOTOR);
-        mobilBtn = createSegmentedButton("🚗  Mobil", VehicleType.MOBIL);
-        trukBtn = createSegmentedButton("🚚  Truk", VehicleType.TRUK);
+        motorBtn = createSegmentedButton("Motor", VehicleType.MOTOR);
+        mobilBtn = createSegmentedButton("Mobil", VehicleType.MOBIL);
+        trukBtn = createSegmentedButton("Truk", VehicleType.TRUK);
 
         typeCardsPanel.add(motorBtn);
         typeCardsPanel.add(mobilBtn);
@@ -180,11 +197,11 @@ public class EntryPanel extends JPanel implements ParkingListener {
         actionRow.setOpaque(false);
         actionRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
 
-        checkInButton = UITheme.createPrimaryButton("✓  Proses Kendaraan Masuk");
+        checkInButton = UITheme.createPrimaryButton("Proses Kendaraan Masuk");
         checkInButton.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, 14));
 
         resetButton = UITheme.createSecondaryButton("Reset");
-        resetButton.setPreferredSize(new Dimension(90, 42));
+        resetButton.setPreferredSize(new Dimension(86, 38));
 
         actionRow.add(checkInButton, BorderLayout.CENTER);
         actionRow.add(resetButton, BorderLayout.EAST);
@@ -193,12 +210,30 @@ public class EntryPanel extends JPanel implements ParkingListener {
         // Status Label
         statusLabel = new JLabel(" ");
         statusLabel.setFont(UITheme.FONT_REGULAR);
-        formBody.add(Box.createVerticalStrut(6));
+        formBody.add(Box.createVerticalStrut(4));
         formBody.add(statusLabel);
 
         formCard.add(formBody, BorderLayout.CENTER);
-        centerWrapper.add(formCard);
-        add(centerWrapper, BorderLayout.CENTER);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.weightx = 1.0;
+        gbc.weighty = 0.0;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.anchor = GridBagConstraints.NORTH;
+        gbc.insets = new Insets(6, 12, 16, 12);
+        centerWrapper.add(formCard, gbc);
+
+        JScrollPane scrollPane = new JScrollPane(centerWrapper);
+        scrollPane.setBorder(null);
+        scrollPane.setOpaque(false);
+        scrollPane.getViewport().setOpaque(false);
+        scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scrollPane.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
+        scrollPane.getVerticalScrollBar().setUnitIncrement(16);
+
+        add(scrollPane, BorderLayout.CENTER);
 
         // Event Handlers
         motorBtn.addActionListener(e -> selectVehicleType(VehicleType.MOTOR));
@@ -433,5 +468,31 @@ public class EntryPanel extends JPanel implements ParkingListener {
     @Override
     public void onDataChanged() {
         updateAvailabilityPreview();
+    }
+
+    private static class ResponsiveScrollPanel extends JPanel implements Scrollable {
+        public ResponsiveScrollPanel(LayoutManager layout) {
+            super(layout);
+        }
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 16;
+        }
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 64;
+        }
     }
 }

@@ -7,6 +7,8 @@ import com.parkease.service.HistoryService;
 import com.parkease.service.ParkingService;
 import com.parkease.util.Formatter;
 
+import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -16,15 +18,17 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
+import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.util.List;
 
-// halaman riwayat: tabel transaksi dengan filter
+// halaman riwayat: tabel transaksi dengan filter responsif
 public final class HistoryPanel extends JPanel {
 
     // nama kolom tabel
@@ -37,7 +41,7 @@ public final class HistoryPanel extends JPanel {
 
     private final HistoryService history;
     private final DefaultTableModel model = PanelSupport.readOnlyModel(COLUMNS);
-    private final JTextField plateField = new JTextField(14);
+    private final JTextField plateField = new JTextField();
     private final JComboBox<String> typeBox = new JComboBox<>(typeItems());
     private final JComboBox<String> statusBox = new JComboBox<>(new String[]{ALL, "Aktif", "Selesai"});
     private final JLabel countLabel = new JLabel(" ");
@@ -64,7 +68,7 @@ public final class HistoryPanel extends JPanel {
         refresh();
     }
 
-    // bagian atas: judul dan filter
+    // bagian atas: judul dan filter terstruktur 2 baris agar tidak bertumpuk saat layar kecil
     private JPanel buildTop() {
         JPanel top = new JPanel();
         top.setOpaque(false);
@@ -73,19 +77,17 @@ public final class HistoryPanel extends JPanel {
         JLabel title = PanelSupport.title("Riwayat Transaksi");
         title.setAlignmentX(LEFT_ALIGNMENT);
         top.add(title);
+        top.add(Box.createVerticalStrut(6));
 
-        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
-        filters.setOpaque(false);
-        filters.setAlignmentX(LEFT_ALIGNMENT);
+        JPanel filterCard = UITheme.createCardPanel();
+        filterCard.setLayout(new BoxLayout(filterCard, BoxLayout.Y_AXIS));
+        filterCard.setAlignmentX(LEFT_ALIGNMENT);
 
-        JLabel plateLabel = label("Nomor polisi:");
-        plateLabel.setLabelFor(plateField);
-        JLabel typeLabel = label("Jenis:");
-        typeLabel.setLabelFor(typeBox);
-        JLabel statusLabel = label("Status:");
-        statusLabel.setLabelFor(statusBox);
-
-        plateField.setFont(UITheme.FONT_REGULAR);
+        plateField.setFont(new Font(UITheme.FONT_REGULAR.getName(), Font.BOLD, 13));
+        plateField.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(UITheme.COLOR_BORDER_STRONG, 1),
+                new EmptyBorder(5, 8, 5, 8)
+        ));
         plateField.setToolTipText("Ketik sebagian nomor polisi, mis. AD atau 1234");
         typeBox.setFont(UITheme.FONT_REGULAR);
         statusBox.setFont(UITheme.FONT_REGULAR);
@@ -112,14 +114,37 @@ public final class HistoryPanel extends JPanel {
         typeBox.addActionListener(e -> refresh());
         statusBox.addActionListener(e -> refresh());
 
-        filters.add(plateLabel);
-        filters.add(plateField);
-        filters.add(typeLabel);
-        filters.add(typeBox);
-        filters.add(statusLabel);
-        filters.add(statusBox);
-        filters.add(reset);
-        top.add(filters);
+        // Baris 1: Pencarian Nomor Polisi (Label + Input field)
+        JPanel row1 = new JPanel(new BorderLayout(8, 0));
+        row1.setOpaque(false);
+        JLabel plateLabel = label("Nomor polisi:");
+        plateLabel.setLabelFor(plateField);
+        row1.add(plateLabel, BorderLayout.WEST);
+        row1.add(plateField, BorderLayout.CENTER);
+        filterCard.add(row1);
+        filterCard.add(Box.createVerticalStrut(8));
+
+        // Baris 2: Filter Jenis, Status, dan Tombol Reset (Sejajar dan tidak bertumpuk)
+        JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        row2.setOpaque(false);
+
+        JLabel typeLabel = label("Jenis:");
+        typeLabel.setLabelFor(typeBox);
+        row2.add(typeLabel);
+        row2.add(typeBox);
+
+        row2.add(Box.createHorizontalStrut(6));
+
+        JLabel statusLabel = label("Status:");
+        statusLabel.setLabelFor(statusBox);
+        row2.add(statusLabel);
+        row2.add(statusBox);
+
+        row2.add(Box.createHorizontalStrut(6));
+        row2.add(reset);
+
+        filterCard.add(row2);
+        top.add(filterCard);
         return top;
     }
 

@@ -93,6 +93,7 @@ public final class UITheme {
                 super.paintComponent(g);
             }
         };
+        card.setBackground(COLOR_CARD_BG);
         card.setOpaque(false);
         card.setBorder(new EmptyBorder(16, 18, 16, 18));
         return card;
@@ -121,15 +122,16 @@ public final class UITheme {
         JPanel leftBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         leftBox.setOpaque(false);
 
-        JLabel iconLabel = new JLabel(iconText);
-        iconLabel.setFont(new Font(FONT_FAMILY, Font.BOLD, 15));
-        iconLabel.setForeground(COLOR_PRIMARY);
+        if (iconText != null && !iconText.isBlank()) {
+            JLabel iconLabel = new JLabel(iconText);
+            iconLabel.setFont(new Font(FONT_FAMILY, Font.BOLD, 15));
+            iconLabel.setForeground(COLOR_PRIMARY);
+            leftBox.add(iconLabel);
+        }
 
         JLabel titleLabel = new JLabel(title);
         titleLabel.setFont(FONT_HEADER);
         titleLabel.setForeground(COLOR_TEXT_MAIN);
-
-        leftBox.add(iconLabel);
         leftBox.add(titleLabel);
 
         if (subtitle != null && !subtitle.isBlank()) {
@@ -152,6 +154,7 @@ public final class UITheme {
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 int w = getWidth();
                 int h = getHeight();
 
@@ -160,7 +163,7 @@ public final class UITheme {
                     g2.fillRoundRect(0, 0, w, h, 8, 8);
                     g2.setColor(COLOR_BORDER);
                     g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
-                    setForeground(COLOR_TEXT_LIGHT);
+                    g2.setColor(COLOR_TEXT_LIGHT);
                 } else {
                     Color bg = getBackground();
                     if (bg == null || bg.equals(Color.WHITE)) {
@@ -174,10 +177,19 @@ public final class UITheme {
                         g2.setColor(bg);
                     }
                     g2.fillRoundRect(0, 0, w, h, 8, 8);
-                    setForeground(Color.WHITE);
+                    g2.setColor(Color.WHITE);
+                }
+
+                // Render teks langsung dengan posisi presisi agar tidak rusak di Look & Feel OS
+                g2.setFont(getFont());
+                FontMetrics fm = g2.getFontMetrics();
+                String t = getText();
+                if (t != null && !t.isEmpty()) {
+                    int tx = (w - fm.stringWidth(t)) / 2;
+                    int ty = (h - fm.getHeight()) / 2 + fm.getAscent();
+                    g2.drawString(t, tx, ty);
                 }
                 g2.dispose();
-                super.paintComponent(g);
             }
         };
         btn.setFont(FONT_BOLD);
@@ -199,21 +211,45 @@ public final class UITheme {
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 int w = getWidth();
                 int h = getHeight();
 
-                if (getModel().isPressed()) {
+                if (!isEnabled()) {
                     g2.setColor(new Color(241, 245, 249));
+                    g2.fillRoundRect(0, 0, w, h, 8, 8);
+                    g2.setColor(COLOR_BORDER);
+                    g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
+                    g2.setColor(COLOR_TEXT_LIGHT);
+                } else if (getModel().isPressed()) {
+                    g2.setColor(new Color(241, 245, 249));
+                    g2.fillRoundRect(0, 0, w, h, 8, 8);
+                    g2.setColor(COLOR_BORDER);
+                    g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
+                    g2.setColor(COLOR_TEXT_MAIN);
                 } else if (getModel().isRollover()) {
                     g2.setColor(new Color(248, 250, 252));
+                    g2.fillRoundRect(0, 0, w, h, 8, 8);
+                    g2.setColor(COLOR_BORDER);
+                    g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
+                    g2.setColor(COLOR_TEXT_MAIN);
                 } else {
                     g2.setColor(Color.WHITE);
+                    g2.fillRoundRect(0, 0, w, h, 8, 8);
+                    g2.setColor(COLOR_BORDER);
+                    g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
+                    g2.setColor(COLOR_TEXT_MAIN);
                 }
-                g2.fillRoundRect(0, 0, w, h, 8, 8);
-                g2.setColor(COLOR_BORDER);
-                g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
+
+                g2.setFont(getFont());
+                FontMetrics fm = g2.getFontMetrics();
+                String t = getText();
+                if (t != null && !t.isEmpty()) {
+                    int tx = (w - fm.stringWidth(t)) / 2;
+                    int ty = (h - fm.getHeight()) / 2 + fm.getAscent();
+                    g2.drawString(t, tx, ty);
+                }
                 g2.dispose();
-                super.paintComponent(g);
             }
         };
         btn.setFont(FONT_BOLD);

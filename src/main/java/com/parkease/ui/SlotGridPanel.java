@@ -10,17 +10,24 @@ import com.parkease.util.Formatter;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.util.*;
 import java.util.List;
 
 /**
  * Panel Visualisasi 30 Slot Parkir (Monitoring Slot Parkir) sesuai Desain Google Stitch.
- * Menyediakan tampilan Split 2 Kolom:
- * - Kolom Kiri: Kisi 30 slot terkelompok (Motor 2x5, Mobil 3x5, Truk 1x5).
- * - Kolom Kanan: Panel Detail Slot Terpilih real-time dan legenda warna.
- * - Header: Sub-header navigasi dan 3 badges ringkasan slot (Total, Tersedia, Terisi).
+ *
+ * Responsif Sempurna:
+ * - Menggunakan Scrollable yang melacak lebar viewport sehingga ke-5 kolom slot
+ *   (M-01 s/d M-05, dst) SELALU muat dan TIDAK PERNAH terpotong di sisi kanan.
+ * - Ukuran Normal (lebar >= 640): Split 2 Kolom (kisi slot 65% + detail 35%) tanpa scrollbar.
+ * - Ukuran Sangat Kecil (lebar < 640): Panel detail disembunyikan otomatis, hanya
+ *   menampilkan kisi slot dengan warna representatif (hijau/merah) + scroll vertikal.
  */
 public class SlotGridPanel extends JPanel implements ParkingListener {
+
+    private static final int COMPACT_WIDTH = 640;
 
     private final ParkingService parkingService;
 
@@ -29,10 +36,10 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
     private final JLabel freeBadgeLabel = new JLabel("Tersedia: 30");
     private final JLabel usedBadgeLabel = new JLabel("Terisi: 0");
 
-    // Container grid per kategori
-    private final JPanel motorGridPanel = new JPanel(new GridLayout(2, 5, 8, 8));
-    private final JPanel carGridPanel = new JPanel(new GridLayout(3, 5, 8, 8));
-    private final JPanel truckGridPanel = new JPanel(new GridLayout(1, 5, 8, 8));
+    // Container grid per kategori (selalu 5 kolom rapi)
+    private final JPanel motorGridPanel = new JPanel(new GridLayout(2, 5, 6, 6));
+    private final JPanel carGridPanel = new JPanel(new GridLayout(3, 5, 6, 6));
+    private final JPanel truckGridPanel = new JPanel(new GridLayout(1, 5, 6, 6));
 
     // Komponen Detail Slot Terpilih (Kolom Kanan)
     private JLabel detailCodeLabel;
@@ -46,6 +53,17 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
     private String selectedSlotCode = null;
     private final Map<String, JButton> slotButtons = new HashMap<>();
 
+    // Komponen Layout Responsif
+    private JPanel headerCard;
+    private JPanel headerInner;
+    private JLabel titleLabel;
+    private JPanel badgesPanel;
+
+    private ResponsiveScrollPanel leftGridCard;
+    private JPanel detailCard;
+    private JPanel contentContainer;
+    private boolean isCompact = false;
+
     public SlotGridPanel(ParkingService parkingService) {
         this.parkingService = parkingService;
         initComponents();
@@ -54,12 +72,12 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
     }
 
     private void initComponents() {
-        setLayout(new BorderLayout(0, 14));
+        setLayout(new BorderLayout(0, 10));
         setBackground(UITheme.COLOR_BG);
         setBorder(UITheme.BORDER_PANEL);
 
-        // 1. Sub-Header Navigasi & Badges (Sesuai Gambar 3 Stitch)
-        JPanel headerCard = new JPanel(new BorderLayout(10, 0)) {
+        // 1. Sub-Header Responsif (Judul & Badges tidak bertumpuk)
+        headerCard = new JPanel(new BorderLayout()) {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -73,171 +91,203 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
             }
         };
         headerCard.setOpaque(false);
-        headerCard.setBorder(new EmptyBorder(8, 14, 8, 14));
+        headerCard.setBorder(new EmptyBorder(8, 12, 8, 12));
 
-        // Judul Sub-header
-        JPanel leftHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        leftHeader.setOpaque(false);
-        JLabel iconLabel = new JLabel("⊞");
-        iconLabel.setFont(new Font(UITheme.FONT_HEADER.getName(), Font.BOLD, 18));
-        iconLabel.setForeground(UITheme.COLOR_PRIMARY);
-
-        JLabel titleLabel = new JLabel("Monitoring Slot Parkir");
+        titleLabel = new JLabel("Monitoring Slot Parkir");
         titleLabel.setFont(UITheme.FONT_HEADER);
         titleLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
 
-        leftHeader.add(iconLabel);
-        leftHeader.add(titleLabel);
-        headerCard.add(leftHeader, BorderLayout.WEST);
-
-        // Badges Ringkasan
-        JPanel badgesPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        badgesPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         badgesPanel.setOpaque(false);
-
         badgesPanel.add(UITheme.createPillBadge(totalBadgeLabel, new Color(241, 245, 249), UITheme.COLOR_TEXT_MAIN, UITheme.COLOR_BORDER));
         badgesPanel.add(UITheme.createPillBadge(freeBadgeLabel, UITheme.COLOR_SUCCESS_BG, UITheme.COLOR_SUCCESS_TEXT, UITheme.COLOR_SUCCESS_BORDER));
         badgesPanel.add(UITheme.createPillBadge(usedBadgeLabel, UITheme.COLOR_DANGER_BG, UITheme.COLOR_DANGER_TEXT, UITheme.COLOR_DANGER_BORDER));
 
-        headerCard.add(badgesPanel, BorderLayout.EAST);
+        headerInner = new JPanel(new BorderLayout(10, 6));
+        headerInner.setOpaque(false);
+        headerInner.add(titleLabel, BorderLayout.WEST);
+        headerInner.add(badgesPanel, BorderLayout.EAST);
+        headerCard.add(headerInner, BorderLayout.CENTER);
+
         add(headerCard, BorderLayout.NORTH);
 
-        // 2. Main Content Split: Kiri (Kisi Slot) & Kanan (Detail Terpilih)
-        JPanel splitPanel = new JPanel(new BorderLayout(14, 0));
-        splitPanel.setOpaque(false);
+        // 2. Kolom Kiri: Kartu Grid Semua Slot (Mengikuti lebar viewport agar tidak terpotong)
+        leftGridCard = new ResponsiveScrollPanel();
+        leftGridCard.setOpaque(false);
+        leftGridCard.setBorder(new EmptyBorder(12, 14, 12, 14));
+        leftGridCard.setLayout(new BoxLayout(leftGridCard, BoxLayout.Y_AXIS));
 
-        // --- Kolom Kiri: Area Kisi Slot (Scrollable) ---
-        JPanel gridContainer = new JPanel();
-        gridContainer.setLayout(new BoxLayout(gridContainer, BoxLayout.Y_AXIS));
-        gridContainer.setOpaque(false);
+        leftGridCard.add(createCategorySection("Motor (10 Slot: M-01 - M-10)", motorGridPanel));
+        leftGridCard.add(Box.createVerticalStrut(8));
+        leftGridCard.add(createCategorySection("Mobil (15 Slot: C-01 - C-15)", carGridPanel));
+        leftGridCard.add(Box.createVerticalStrut(8));
+        leftGridCard.add(createCategorySection("Truk / Bus (5 Slot: T-01 - T-05)", truckGridPanel));
 
-        gridContainer.add(createCategorySection("🏍  Kategori Motor (10 Slot: M-01 s/d M-10)", motorGridPanel));
-        gridContainer.add(Box.createVerticalStrut(12));
-        gridContainer.add(createCategorySection("🚗  Kategori Mobil (15 Slot: C-01 s/d C-15)", carGridPanel));
-        gridContainer.add(Box.createVerticalStrut(12));
-        gridContainer.add(createCategorySection("🚚  Kategori Truk / Bus (5 Slot: T-01 s/d T-05)", truckGridPanel));
+        // 3. Kolom Kanan: Detail Slot Terpilih
+        detailCard = UITheme.createCardPanel();
+        detailCard.setLayout(new BorderLayout(0, 8));
 
-        JScrollPane scrollPane = new JScrollPane(gridContainer);
-        scrollPane.setBorder(null);
-        scrollPane.setOpaque(false);
-        scrollPane.getViewport().setOpaque(false);
-        scrollPane.getVerticalScrollBar().setUnitIncrement(16);
-
-        splitPanel.add(scrollPane, BorderLayout.CENTER);
-
-        // --- Kolom Kanan: Detail Slot Terpilih ---
-        JPanel rightDetailWrapper = new JPanel(new BorderLayout());
-        rightDetailWrapper.setOpaque(false);
-        rightDetailWrapper.setPreferredSize(new Dimension(300, 0));
-
-        JPanel detailCard = UITheme.createCardPanel();
-        detailCard.setLayout(new BorderLayout(0, 12));
-
-        // Judul Detail
-        JLabel detailTitle = new JLabel("ⓘ  Detail Slot Terpilih");
+        JLabel detailTitle = new JLabel("Detail Slot Terpilih");
         detailTitle.setFont(UITheme.FONT_SUBTITLE);
         detailTitle.setForeground(UITheme.COLOR_TEXT_MAIN);
         detailCard.add(detailTitle, BorderLayout.NORTH);
 
-        // Body Detail
         JPanel detailBody = new JPanel();
         detailBody.setLayout(new BoxLayout(detailBody, BoxLayout.Y_AXIS));
         detailBody.setOpaque(false);
 
-        // Kode Slot
-        JLabel lblKodeSlot = new JLabel("Kode Slot");
-        lblKodeSlot.setFont(UITheme.FONT_REGULAR);
-        lblKodeSlot.setForeground(UITheme.COLOR_TEXT_MUTED);
-        detailBody.add(lblKodeSlot);
+        JPanel slotHeaderRow = new JPanel(new BorderLayout(8, 0));
+        slotHeaderRow.setOpaque(false);
 
         detailCodeLabel = new JLabel("-");
-        detailCodeLabel.setFont(new Font(UITheme.FONT_HEADER.getName(), Font.BOLD, 26));
+        detailCodeLabel.setFont(new Font(UITheme.FONT_HEADER.getName(), Font.BOLD, 22));
         detailCodeLabel.setForeground(UITheme.COLOR_PRIMARY_HOVER);
-        detailBody.add(detailCodeLabel);
-        detailBody.add(Box.createVerticalStrut(10));
-
-        // Status Saat Ini
-        JLabel lblStatus = new JLabel("Status Saat Ini");
-        lblStatus.setFont(UITheme.FONT_REGULAR);
-        lblStatus.setForeground(UITheme.COLOR_TEXT_MUTED);
-        detailBody.add(lblStatus);
-        detailBody.add(Box.createVerticalStrut(4));
 
         detailStatusBadgeLabel = new JLabel("Kosong");
         detailStatusBadgePanel = UITheme.createPillBadge(detailStatusBadgeLabel, UITheme.COLOR_SUCCESS_BG, UITheme.COLOR_SUCCESS_TEXT, UITheme.COLOR_SUCCESS_BORDER);
-        JPanel badgeWrapper = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        badgeWrapper.setOpaque(false);
-        badgeWrapper.add(detailStatusBadgePanel);
-        detailBody.add(badgeWrapper);
-        detailBody.add(Box.createVerticalStrut(12));
 
-        // Kategori Kendaraan
-        detailBody.add(createDetailRowHeader("Kategori Kendaraan"));
+        slotHeaderRow.add(detailCodeLabel, BorderLayout.WEST);
+        slotHeaderRow.add(detailStatusBadgePanel, BorderLayout.EAST);
+        detailBody.add(slotHeaderRow);
+        detailBody.add(Box.createVerticalStrut(8));
+
         detailCategoryLabel = createDetailRowValue("-");
-        detailBody.add(detailCategoryLabel);
-        detailBody.add(Box.createVerticalStrut(10));
-
-        // Nomor Polisi
-        detailBody.add(createDetailRowHeader("Nomor Polisi (Plat)"));
         detailPlateLabel = createDetailRowValue("-");
         detailPlateLabel.setFont(UITheme.FONT_BOLD);
-        detailBody.add(detailPlateLabel);
-        detailBody.add(Box.createVerticalStrut(10));
-
-        // Waktu Masuk
-        detailBody.add(createDetailRowHeader("Waktu Masuk"));
         detailEntryTimeLabel = createDetailRowValue("-");
-        detailBody.add(detailEntryTimeLabel);
-        detailBody.add(Box.createVerticalStrut(10));
-
-        // Durasi Berjalan
-        detailBody.add(createDetailRowHeader("Durasi Parkir"));
         detailDurationLabel = createDetailRowValue("-");
-        detailBody.add(detailDurationLabel);
-        detailBody.add(Box.createVerticalStrut(14));
 
-        // Separator & Legenda Warna
+        detailBody.add(createKvRow("Kategori:", detailCategoryLabel));
+        detailBody.add(Box.createVerticalStrut(4));
+        detailBody.add(createKvRow("Plat Nomor:", detailPlateLabel));
+        detailBody.add(Box.createVerticalStrut(4));
+        detailBody.add(createKvRow("Waktu Masuk:", detailEntryTimeLabel));
+        detailBody.add(Box.createVerticalStrut(4));
+        detailBody.add(createKvRow("Durasi Parkir:", detailDurationLabel));
+        detailBody.add(Box.createVerticalStrut(8));
+
         JSeparator sep = new JSeparator();
         sep.setForeground(UITheme.COLOR_BORDER);
         detailBody.add(sep);
-        detailBody.add(Box.createVerticalStrut(10));
-
-        JLabel legendHeader = new JLabel("Keterangan Warna:");
-        legendHeader.setFont(UITheme.FONT_BOLD);
-        legendHeader.setForeground(UITheme.COLOR_TEXT_MUTED);
-        detailBody.add(legendHeader);
         detailBody.add(Box.createVerticalStrut(6));
 
-        detailBody.add(createLegendItem(UITheme.COLOR_SUCCESS, "Hijau: Slot Kosong (Tersedia)"));
-        detailBody.add(Box.createVerticalStrut(4));
-        detailBody.add(createLegendItem(UITheme.COLOR_DANGER, "Merah: Slot Terisi (Aktif)"));
+        JPanel legendRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        legendRow.setOpaque(false);
+        legendRow.add(createLegendItem(UITheme.COLOR_SUCCESS, "Kosong"));
+        legendRow.add(createLegendItem(UITheme.COLOR_DANGER, "Terisi"));
+        detailBody.add(legendRow);
 
         detailCard.add(detailBody, BorderLayout.CENTER);
-        rightDetailWrapper.add(detailCard, BorderLayout.CENTER);
 
-        splitPanel.add(rightDetailWrapper, BorderLayout.EAST);
-        add(splitPanel, BorderLayout.CENTER);
+        // 4. Container Konten Utama
+        contentContainer = new JPanel(new BorderLayout());
+        contentContainer.setOpaque(false);
+        add(contentContainer, BorderLayout.CENTER);
+
+        // Layout Awal: Normal
+        rebuildLayout(false);
+
+        // Listener resize untuk adaptasi dinamis
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                int w = getWidth();
+                if (w > 0) {
+                    boolean compact = (w < COMPACT_WIDTH);
+                    if (compact != isCompact) {
+                        isCompact = compact;
+                        rebuildLayout(isCompact);
+                    }
+                }
+            }
+        });
+    }
+
+    /**
+     * Rebuild tata letak berdasarkan mode compact vs normal.
+     */
+    private void rebuildLayout(boolean compact) {
+        // Penataan Header agar judul & badge tidak bertumpuk
+        headerInner.removeAll();
+        if (compact) {
+            headerInner.setLayout(new BoxLayout(headerInner, BoxLayout.Y_AXIS));
+            titleLabel.setAlignmentX(LEFT_ALIGNMENT);
+            badgesPanel.setAlignmentX(LEFT_ALIGNMENT);
+            ((FlowLayout) badgesPanel.getLayout()).setAlignment(FlowLayout.LEFT);
+            headerInner.add(titleLabel);
+            headerInner.add(Box.createVerticalStrut(4));
+            headerInner.add(badgesPanel);
+        } else {
+            headerInner.setLayout(new BorderLayout(10, 0));
+            ((FlowLayout) badgesPanel.getLayout()).setAlignment(FlowLayout.RIGHT);
+            headerInner.add(titleLabel, BorderLayout.WEST);
+            headerInner.add(badgesPanel, BorderLayout.EAST);
+        }
+        headerCard.revalidate();
+        headerCard.repaint();
+
+        // Penataan Area Utama
+        contentContainer.removeAll();
+        if (compact) {
+            // Sesuai permintaan: Hanya panel daftar slot dengan warna + bisa scroll bawah
+            JScrollPane scroll = new JScrollPane(leftGridCard);
+            scroll.setBorder(null);
+            scroll.setOpaque(false);
+            scroll.getViewport().setOpaque(false);
+            scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+            scroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
+            scroll.getVerticalScrollBar().setUnitIncrement(16);
+            contentContainer.add(scroll, BorderLayout.CENTER);
+        } else {
+            // Normal: 2 Kolom proporsional (65% kiri, 35% kanan) tanpa scrollbar
+            JPanel split = new JPanel(new GridBagLayout());
+            split.setOpaque(false);
+
+            GridBagConstraints gbc = new GridBagConstraints();
+            gbc.fill = GridBagConstraints.BOTH;
+            gbc.gridy = 0;
+            gbc.weighty = 1.0;
+
+            gbc.gridx = 0;
+            gbc.weightx = 0.65;
+            gbc.insets = new Insets(0, 0, 0, 10);
+            split.add(leftGridCard, gbc);
+
+            gbc.gridx = 1;
+            gbc.weightx = 0.35;
+            gbc.insets = new Insets(0, 0, 0, 0);
+            split.add(detailCard, gbc);
+
+            contentContainer.add(split, BorderLayout.CENTER);
+        }
+
+        contentContainer.revalidate();
+        contentContainer.repaint();
     }
 
     private JPanel createCategorySection(String title, JPanel grid) {
-        JPanel section = UITheme.createCardPanel();
-        section.setLayout(new BorderLayout(0, 10));
+        JPanel section = new JPanel(new BorderLayout(0, 4));
+        section.setOpaque(false);
 
         JLabel titleLabel = new JLabel(title);
-        titleLabel.setFont(UITheme.FONT_SUBTITLE);
+        titleLabel.setFont(UITheme.FONT_BOLD);
         titleLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
 
         section.add(titleLabel, BorderLayout.NORTH);
-
         grid.setOpaque(false);
         section.add(grid, BorderLayout.CENTER);
         return section;
     }
 
-    private JLabel createDetailRowHeader(String text) {
-        JLabel l = new JLabel(text);
+    private JPanel createKvRow(String label, JLabel value) {
+        JPanel row = new JPanel(new BorderLayout(6, 0));
+        row.setOpaque(false);
+        JLabel l = new JLabel(label);
         l.setFont(UITheme.FONT_REGULAR);
         l.setForeground(UITheme.COLOR_TEXT_MUTED);
-        return l;
+        row.add(l, BorderLayout.WEST);
+        row.add(value, BorderLayout.EAST);
+        return row;
     }
 
     private JLabel createDetailRowValue(String text) {
@@ -248,12 +298,21 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
     }
 
     private JPanel createLegendItem(Color dotColor, String desc) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
         p.setOpaque(false);
 
-        JLabel dot = new JLabel("●");
-        dot.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-        dot.setForeground(dotColor);
+        JPanel dot = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(dotColor);
+                g2.fillOval(1, 2, 8, 8);
+                g2.dispose();
+            }
+        };
+        dot.setPreferredSize(new Dimension(10, 12));
+        dot.setOpaque(false);
 
         JLabel text = new JLabel(desc);
         text.setFont(UITheme.FONT_REGULAR);
@@ -291,7 +350,7 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
             if (slot.isOccupied()) {
                 used++;
                 if (defaultSelected == null) {
-                    defaultSelected = slot; // Default prioritas slot yang terisi
+                    defaultSelected = slot;
                 }
             }
             if (selectedSlotCode != null && slot.getCode().equalsIgnoreCase(selectedSlotCode)) {
@@ -339,15 +398,15 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 int w = getWidth();
                 int h = getHeight();
 
-                // Latar Belakang Kartu Slot
+                // Warna kartu: hijau (kosong) atau merah (terisi)
                 Color bg = occupied ? UITheme.COLOR_DANGER_BG : UITheme.COLOR_SUCCESS_BG;
                 Color border = occupied ? UITheme.COLOR_DANGER_BORDER : UITheme.COLOR_SUCCESS_BORDER;
                 Color textCol = occupied ? UITheme.COLOR_DANGER_TEXT : UITheme.COLOR_SUCCESS_TEXT;
 
-                // Sorotan jika slot sedang dipilih
                 boolean isSelectedSlot = code.equalsIgnoreCase(selectedSlotCode);
                 if (isSelectedSlot) {
                     border = UITheme.COLOR_PRIMARY;
@@ -359,32 +418,54 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
                 g2.setStroke(new BasicStroke(isSelectedSlot ? 2.0f : 1.0f));
                 g2.drawRoundRect(0, 0, w - 1, h - 1, 6, 6);
 
-                // Teks Kode Slot (Kiri Atas)
-                g2.setColor(UITheme.COLOR_TEXT_MAIN);
-                g2.setFont(UITheme.FONT_BOLD);
-                g2.drawString(code, 8, 16);
-
-                // Teks Status (Tengah)
-                g2.setColor(textCol);
-                g2.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, 11));
-                FontMetrics fm = g2.getFontMetrics();
-                int stW = fm.stringWidth(statusText);
-                g2.drawString(statusText, (w - stW) / 2, h / 2 + (occupied ? -2 : 4));
-
-                // Plat Nomor jika terisi (Bawah)
-                if (occupied && !plateText.isBlank()) {
+                // Mode Ringkas (Compact): Hanya kode slot terpusat + warna (bersih & tidak terpotong)
+                if (isCompact || h < 34 || w < 60) {
                     g2.setColor(UITheme.COLOR_TEXT_MAIN);
-                    g2.setFont(new Font(UITheme.FONT_REGULAR.getName(), Font.BOLD, 10));
-                    FontMetrics pfm = g2.getFontMetrics();
-                    int ptW = pfm.stringWidth(plateText);
-                    g2.drawString(plateText, (w - ptW) / 2, h - 8);
+                    g2.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, Math.max(10, Math.min(13, h / 2))));
+                    FontMetrics fm = g2.getFontMetrics();
+                    int cw = fm.stringWidth(code);
+                    int cy = (h - fm.getHeight()) / 2 + fm.getAscent();
+                    g2.drawString(code, (w - cw) / 2, cy);
+                } else if (h >= 38) {
+                    // Mode Normal Vertikal
+                    g2.setColor(UITheme.COLOR_TEXT_MAIN);
+                    g2.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, Math.max(10, Math.min(12, h / 3))));
+                    g2.drawString(code, 6, 14);
+
+                    g2.setColor(textCol);
+                    g2.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, Math.max(8, Math.min(10, h / 4))));
+                    FontMetrics fm = g2.getFontMetrics();
+                    int stW = fm.stringWidth(statusText);
+                    g2.drawString(statusText, (w - stW) / 2, h / 2 + (occupied ? 0 : 3));
+
+                    if (occupied && !plateText.isBlank()) {
+                        g2.setColor(UITheme.COLOR_TEXT_MAIN);
+                        g2.setFont(new Font(UITheme.FONT_REGULAR.getName(), Font.BOLD, 9));
+                        FontMetrics pfm = g2.getFontMetrics();
+                        int ptW = pfm.stringWidth(plateText);
+                        g2.drawString(plateText, (w - ptW) / 2, h - 4);
+                    }
+                } else {
+                    // Mode Sedang Horizontal
+                    g2.setColor(UITheme.COLOR_TEXT_MAIN);
+                    g2.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, 10));
+                    g2.drawString(code, 5, h / 2 + 4);
+
+                    g2.setColor(textCol);
+                    g2.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, 9));
+                    FontMetrics fm = g2.getFontMetrics();
+                    String sub = (occupied && !plateText.isBlank()) ? plateText : statusText;
+                    int stW = fm.stringWidth(sub);
+                    g2.drawString(sub, w - stW - 5, h / 2 + 4);
                 }
 
                 g2.dispose();
             }
         };
 
-        btn.setPreferredSize(new Dimension(86, occupied ? 56 : 50));
+        // KUNCI: lebar preferred 0 agar GridLayout membagi 5 kolom sama rata sesuai lebar layar
+        btn.setPreferredSize(new Dimension(0, 38));
+        btn.setMinimumSize(new Dimension(10, 24));
         btn.setContentAreaFilled(false);
         btn.setFocusPainted(false);
         btn.setBorder(null);
@@ -392,7 +473,7 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
 
         String entryTimeStr = (trx != null) ? Formatter.formatDisplay(trx.getEntryTime()) : "Tidak diketahui";
         btn.setToolTipText(occupied
-                ? String.format("Slot: %s | Plat: %s | Masuk: %s", code, plateText, entryTimeStr)
+                ? String.format("Slot: %s | Terisi: %s | Masuk: %s", code, plateText, entryTimeStr)
                 : String.format("Slot: %s | Status: Kosong (Tersedia)", code));
 
         btn.addActionListener(e -> {
@@ -440,5 +521,42 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
     @Override
     public void onDataChanged() {
         refreshSlots();
+    }
+
+    private static class ResponsiveScrollPanel extends JPanel implements Scrollable {
+        public ResponsiveScrollPanel() {
+            super();
+        }
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 16;
+        }
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 64;
+        }
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(UITheme.COLOR_CARD_BG);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
+            g2.setColor(UITheme.COLOR_BORDER);
+            g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+            g2.dispose();
+            super.paintComponent(g);
+        }
     }
 }

@@ -9,18 +9,23 @@ import com.parkease.util.Formatter;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 
 /**
  * Panel Layanan Kendaraan Keluar (Check-out & Pratinjau Tarif) sesuai Desain Google Stitch.
- * Menyediakan layout 2 Kolom:
- * - Kolom Kiri: Card Pencarian Kendaraan (Field + Tombol Cari) & Card Ringkasan Tarif Parkir.
- * - Kolom Kanan: Card Informasi Kendaraan Ditemukan (Badge Status, Plat, Jenis, Slot, Waktu, Durasi)
- *               & Card Estimasi Biaya Parkir (Total Biaya format besar) serta tombol Konfirmasi Keluar.
- * - Eksekusi background via SwingWorker non-blocking dan proteksi expectedFee (F04).
+ *
+ * Responsif Sempurna:
+ * - Ukuran Normal (lebar >= 640): Layout 2 Kolom proporsional tanpa scrollbar.
+ *   Field pencarian dan tombol tidak pernah gepeng atau terpotong.
+ * - Ukuran Sangat Kecil (lebar < 640): Hanya menampilkan Pencarian Kendaraan,
+ *   Estimasi Biaya, dan Tombol Konfirmasi, dengan scroll vertikal otomatis.
  */
 public class ExitPanel extends JPanel {
+
+    private static final int COMPACT_WIDTH = 640;
 
     private final ParkingService parkingService;
 
@@ -28,8 +33,7 @@ public class ExitPanel extends JPanel {
     private JTextField plateField;
     private JButton searchButton;
 
-    // Komponen Kolom Kanan (Informasi Kendaraan)
-    private JPanel rightContainer;
+    // Komponen Informasi Kendaraan Ditemukan
     private JLabel statusBadgeLabel;
     private JPanel statusBadgePanel;
 
@@ -51,18 +55,27 @@ public class ExitPanel extends JPanel {
     private Long expectedFee = null;
     private String verifiedPlate = null;
 
+    // Komponen Kartu untuk Tata Letak Responsif
+    private JPanel searchCard;
+    private JPanel rateCard;
+    private JPanel vehicleInfoCard;
+    private JPanel feeCard;
+    private JPanel actionRow;
+    private JPanel contentContainer;
+    private boolean isCompact = false;
+
     public ExitPanel(ParkingService parkingService) {
         this.parkingService = parkingService;
         initComponents();
     }
 
     private void initComponents() {
-        setLayout(new BorderLayout(0, 14));
+        setLayout(new BorderLayout(0, 10));
         setBackground(UITheme.COLOR_BG);
         setBorder(UITheme.BORDER_PANEL);
 
-        // 1. Sub-Header Navigasi & Status Gerbang (Sesuai Gambar 2 Stitch)
-        JPanel headerCard = new JPanel(new BorderLayout(10, 0)) {
+        // 1. Sub-Header Navigasi & Status Gerbang Responsif
+        JPanel headerCard = new JPanel(new BorderLayout(8, 2)) {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -76,29 +89,24 @@ public class ExitPanel extends JPanel {
             }
         };
         headerCard.setOpaque(false);
-        headerCard.setBorder(new EmptyBorder(8, 14, 8, 14));
+        headerCard.setBorder(new EmptyBorder(8, 12, 8, 12));
 
         JPanel leftHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         leftHeader.setOpaque(false);
-        JLabel iconLabel = new JLabel("⬅");
-        iconLabel.setFont(new Font(UITheme.FONT_HEADER.getName(), Font.BOLD, 16));
-        iconLabel.setForeground(UITheme.COLOR_PRIMARY);
 
         JLabel titleLabel = new JLabel("Kendaraan Keluar");
         titleLabel.setFont(UITheme.FONT_HEADER);
         titleLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
 
-        JLabel subtitleLabel = new JLabel("•  Loket Pembayaran & Validasi Keluar");
+        JLabel subtitleLabel = new JLabel("• Loket Pembayaran & Validasi Keluar");
         subtitleLabel.setFont(UITheme.FONT_REGULAR);
         subtitleLabel.setForeground(UITheme.COLOR_TEXT_MUTED);
 
-        leftHeader.add(iconLabel);
         leftHeader.add(titleLabel);
         leftHeader.add(subtitleLabel);
         headerCard.add(leftHeader, BorderLayout.WEST);
 
-        // Indikator Gerbang Siap di Kanan
-        JLabel gateLabel = new JLabel("● Gerbang Keluar: Siap");
+        JLabel gateLabel = new JLabel("Gerbang: Siap");
         gateLabel.setFont(UITheme.FONT_BOLD);
         gateLabel.setForeground(UITheme.COLOR_SUCCESS_TEXT);
         JPanel gateBadge = UITheme.createPillBadge(gateLabel, UITheme.COLOR_SUCCESS_BG, UITheme.COLOR_SUCCESS_TEXT, UITheme.COLOR_SUCCESS_BORDER);
@@ -106,99 +114,111 @@ public class ExitPanel extends JPanel {
 
         add(headerCard, BorderLayout.NORTH);
 
-        // 2. Main Content Split: Kiri (Pencarian & Tarif) & Kanan (Hasil & Bayar)
-        JPanel splitPanel = new JPanel(new BorderLayout(14, 0));
-        splitPanel.setOpaque(false);
+        // 2. Bangun Semua Kartu Komponen dengan Layout Solid
+        buildSearchCard();
+        buildRateCard();
+        buildVehicleInfoCard();
+        buildFeeCard();
+        buildActionRow();
 
-        // --- KOLOM KIRI (380px) ---
-        JPanel leftColumn = new JPanel();
-        leftColumn.setLayout(new BoxLayout(leftColumn, BoxLayout.Y_AXIS));
-        leftColumn.setOpaque(false);
-        leftColumn.setPreferredSize(new Dimension(380, 0));
+        // 3. Container Utama Responsif
+        contentContainer = new JPanel(new BorderLayout());
+        contentContainer.setOpaque(false);
+        add(contentContainer, BorderLayout.CENTER);
 
-        // Card Kiri 1: Pencarian Kendaraan
-        JPanel searchCard = UITheme.createCardPanel();
-        searchCard.setLayout(new BoxLayout(searchCard, BoxLayout.Y_AXIS));
+        // Layout Awal Normal
+        rebuildLayout(false);
 
-        JLabel searchTitle = new JLabel("🔍  Pencarian Kendaraan");
+        // Event Listeners
+        searchButton.addActionListener(e -> executePreview());
+        plateField.addActionListener(e -> executePreview());
+        checkOutButton.addActionListener(e -> executeCheckOut());
+        resetButton.addActionListener(e -> resetForm());
+
+        // Listener resize untuk adaptasi mode compact
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                int w = getWidth();
+                if (w > 0) {
+                    boolean compact = (w < COMPACT_WIDTH);
+                    if (compact != isCompact) {
+                        isCompact = compact;
+                        rebuildLayout(isCompact);
+                    }
+                }
+            }
+        });
+    }
+
+    private void buildSearchCard() {
+        searchCard = UITheme.createCardPanel();
+        searchCard.setLayout(new BorderLayout(0, 8));
+
+        JLabel searchTitle = new JLabel("Pencarian Kendaraan");
         searchTitle.setFont(UITheme.FONT_SUBTITLE);
         searchTitle.setForeground(UITheme.COLOR_TEXT_MAIN);
-        searchCard.add(searchTitle);
-        searchCard.add(Box.createVerticalStrut(12));
+        searchCard.add(searchTitle, BorderLayout.NORTH);
+
+        JPanel centerBox = new JPanel(new BorderLayout(0, 4));
+        centerBox.setOpaque(false);
 
         JLabel lblPlate = new JLabel("Nomor Polisi");
         lblPlate.setFont(UITheme.FONT_BOLD);
         lblPlate.setForeground(UITheme.COLOR_TEXT_MAIN);
-        searchCard.add(lblPlate);
-        searchCard.add(Box.createVerticalStrut(6));
+        centerBox.add(lblPlate, BorderLayout.NORTH);
 
-        // Field + Tombol Cari Inlined
         JPanel searchInputRow = new JPanel(new BorderLayout(8, 0));
         searchInputRow.setOpaque(false);
-        searchInputRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
 
         plateField = new JTextField();
-        plateField.setFont(new Font(plateField.getFont().getName(), Font.BOLD, 15));
+        plateField.setFont(new Font(plateField.getFont().getName(), Font.BOLD, 14));
         plateField.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(UITheme.COLOR_BORDER_STRONG, 1),
                 new EmptyBorder(6, 10, 6, 10)
         ));
-        plateField.setToolTipText("Masukkan plat nomor (misal: AD 1234 KL)");
+        plateField.setToolTipText("Masukkan nomor polisi (misal: AD 1234 KL)");
 
-        searchButton = UITheme.createPrimaryButton("🔍 Cari");
-        searchButton.setPreferredSize(new Dimension(86, 40));
+        searchButton = UITheme.createPrimaryButton("Cari");
+        searchButton.setPreferredSize(new Dimension(84, 38));
 
         searchInputRow.add(plateField, BorderLayout.CENTER);
         searchInputRow.add(searchButton, BorderLayout.EAST);
-        searchCard.add(searchInputRow);
-        searchCard.add(Box.createVerticalStrut(8));
+        centerBox.add(searchInputRow, BorderLayout.CENTER);
 
-        JLabel searchHint = new JLabel("<html><font color='#64748B'>Masukkan nomor polisi kendaraan yang akan keluar untuk menghitung durasi dan biaya parkir.</font></html>");
+        searchCard.add(centerBox, BorderLayout.CENTER);
+
+        JLabel searchHint = new JLabel("<html><font color='#64748B'>Masukkan nomor polisi untuk menghitung tarif dan durasi parkir.</font></html>");
         searchHint.setFont(UITheme.FONT_TABLE);
-        searchCard.add(searchHint);
+        searchCard.add(searchHint, BorderLayout.SOUTH);
+    }
 
-        leftColumn.add(searchCard);
-        leftColumn.add(Box.createVerticalStrut(14));
+    private void buildRateCard() {
+        rateCard = UITheme.createCardPanel();
+        rateCard.setLayout(new BorderLayout(0, 8));
 
-        // Card Kiri 2: Ringkasan Tarif Parkir
-        JPanel rateCard = UITheme.createCardPanel();
-        rateCard.setLayout(new BorderLayout(0, 10));
-
-        JLabel rateTitle = new JLabel("ⓘ  Ringkasan Tarif Parkir");
+        JLabel rateTitle = new JLabel("Ringkasan Tarif Parkir");
         rateTitle.setFont(UITheme.FONT_SUBTITLE);
         rateTitle.setForeground(UITheme.COLOR_TEXT_MAIN);
         rateCard.add(rateTitle, BorderLayout.NORTH);
 
-        JPanel rateRows = new JPanel(new GridLayout(4, 1, 0, 6));
+        JPanel rateRows = new JPanel(new GridLayout(4, 1, 0, 4));
         rateRows.setOpaque(false);
 
-        // Header Tabel Tarif
-        JPanel thRow = createRateRow("Jenis Kendaraan", "Tarif / Jam", true, false);
-        JPanel r1 = createRateRow("Sepeda Motor", "Rp 2.000", false, false);
-        JPanel r2 = createRateRow("Mobil Penumpang", "Rp 5.000", false, false);
-        JPanel r3 = createRateRow("● Truk / Bus", "Rp 8.000", false, true);
-
-        rateRows.add(thRow);
-        rateRows.add(r1);
-        rateRows.add(r2);
-        rateRows.add(r3);
+        rateRows.add(createRateRow("Jenis Kendaraan", "Tarif / Jam", true, false));
+        rateRows.add(createRateRow("Sepeda Motor", "Rp 2.000", false, false));
+        rateRows.add(createRateRow("Mobil Penumpang", "Rp 5.000", false, false));
+        rateRows.add(createRateRow("Truk / Bus", "Rp 8.000", false, true));
         rateCard.add(rateRows, BorderLayout.CENTER);
+    }
 
-        leftColumn.add(rateCard);
-        splitPanel.add(leftColumn, BorderLayout.WEST);
-
-        // --- KOLOM KANAN (Area Hasil & Konfirmasi) ---
-        rightContainer = new JPanel();
-        rightContainer.setLayout(new BoxLayout(rightContainer, BoxLayout.Y_AXIS));
-        rightContainer.setOpaque(false);
-
-        // Card Kanan 1: Informasi Kendaraan yang Ditemukan
-        JPanel vehicleInfoCard = UITheme.createCardPanel();
-        vehicleInfoCard.setLayout(new BorderLayout(0, 14));
+    private void buildVehicleInfoCard() {
+        vehicleInfoCard = UITheme.createCardPanel();
+        vehicleInfoCard.setLayout(new BorderLayout(0, 10));
 
         JPanel vhHeader = new JPanel(new BorderLayout());
         vhHeader.setOpaque(false);
-        JLabel vhTitle = new JLabel("✓  Informasi Kendaraan yang Ditemukan");
+        JLabel vhTitle = new JLabel("Informasi Kendaraan yang Ditemukan");
         vhTitle.setFont(UITheme.FONT_SUBTITLE);
         vhTitle.setForeground(UITheme.COLOR_TEXT_MAIN);
 
@@ -209,12 +229,11 @@ public class ExitPanel extends JPanel {
         vhHeader.add(statusBadgePanel, BorderLayout.EAST);
         vehicleInfoCard.add(vhHeader, BorderLayout.NORTH);
 
-        // Grid 3 Kolom Informasi
-        JPanel infoGrid = new JPanel(new GridLayout(2, 3, 14, 12));
+        JPanel infoGrid = new JPanel(new GridLayout(2, 3, 10, 8));
         infoGrid.setOpaque(false);
 
         valPlateLabel = new JLabel("-");
-        valPlateLabel.setFont(new Font(UITheme.FONT_TITLE.getName(), Font.BOLD, 17));
+        valPlateLabel.setFont(new Font(UITheme.FONT_TITLE.getName(), Font.BOLD, 16));
         valPlateLabel.setForeground(UITheme.COLOR_TEXT_MAIN);
 
         valTypeLabel = new JLabel("-");
@@ -240,18 +259,16 @@ public class ExitPanel extends JPanel {
         infoGrid.add(createLabeledCell("Nomor Polisi", valPlateLabel));
         infoGrid.add(createLabeledCell("Jenis Kendaraan", valTypeLabel));
         infoGrid.add(createLabeledCell("Slot Parkir", valSlotLabel));
-
         infoGrid.add(createLabeledCell("Waktu Masuk", valEntryTimeLabel));
         infoGrid.add(createLabeledCell("Waktu Keluar", valExitTimeLabel));
         infoGrid.add(createLabeledCell("Durasi Parkir", valDurationLabel));
 
         vehicleInfoCard.add(infoGrid, BorderLayout.CENTER);
-        rightContainer.add(vehicleInfoCard);
-        rightContainer.add(Box.createVerticalStrut(14));
+    }
 
-        // Card Kanan 2: Estimasi Biaya Parkir
-        JPanel feeCard = UITheme.createCardPanel();
-        feeCard.setLayout(new BorderLayout(0, 10));
+    private void buildFeeCard() {
+        feeCard = UITheme.createCardPanel();
+        feeCard.setLayout(new BorderLayout(0, 8));
 
         JPanel feeTopRow = new JPanel(new BorderLayout());
         feeTopRow.setOpaque(false);
@@ -287,41 +304,110 @@ public class ExitPanel extends JPanel {
         feeMainRow.add(feeLeftText, BorderLayout.WEST);
 
         totalFeeBigLabel = new JLabel("IDR Rp 0");
-        totalFeeBigLabel.setFont(new Font(UITheme.FONT_HEADER.getName(), Font.BOLD, 26));
+        totalFeeBigLabel.setFont(new Font(UITheme.FONT_HEADER.getName(), Font.BOLD, 22));
         totalFeeBigLabel.setForeground(UITheme.COLOR_PRIMARY);
         feeMainRow.add(totalFeeBigLabel, BorderLayout.EAST);
 
         feeCard.add(feeMainRow, BorderLayout.CENTER);
-        rightContainer.add(feeCard);
-        rightContainer.add(Box.createVerticalStrut(14));
+    }
 
-        // Tombol Aksi Bawah
-        JPanel actionRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+    private void buildActionRow() {
+        actionRow = new JPanel(new BorderLayout(8, 0));
         actionRow.setOpaque(false);
+        actionRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
 
         notificationLabel = new JLabel(" ");
         notificationLabel.setFont(UITheme.FONT_REGULAR);
 
-        resetButton = UITheme.createSecondaryButton("🔄 Reset");
-        resetButton.setPreferredSize(new Dimension(100, 42));
+        JPanel btnBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        btnBox.setOpaque(false);
 
-        checkOutButton = UITheme.createPrimaryButton("🧾  Konfirmasi Kendaraan Keluar");
-        checkOutButton.setPreferredSize(new Dimension(260, 42));
+        resetButton = UITheme.createSecondaryButton("Reset");
+        resetButton.setPreferredSize(new Dimension(90, 38));
+
+        checkOutButton = UITheme.createPrimaryButton("Konfirmasi Kendaraan Keluar");
+        checkOutButton.setPreferredSize(new Dimension(240, 38));
         checkOutButton.setEnabled(false);
 
-        actionRow.add(notificationLabel);
-        actionRow.add(resetButton);
-        actionRow.add(checkOutButton);
-        rightContainer.add(actionRow);
+        btnBox.add(resetButton);
+        btnBox.add(checkOutButton);
 
-        splitPanel.add(rightContainer, BorderLayout.CENTER);
-        add(splitPanel, BorderLayout.CENTER);
+        actionRow.add(notificationLabel, BorderLayout.WEST);
+        actionRow.add(btnBox, BorderLayout.EAST);
+    }
 
-        // Event Listeners
-        searchButton.addActionListener(e -> executePreview());
-        plateField.addActionListener(e -> executePreview());
-        checkOutButton.addActionListener(e -> executeCheckOut());
-        resetButton.addActionListener(e -> resetForm());
+    /**
+     * Rebuild tata letak berdasarkan mode compact vs normal.
+     */
+    private void rebuildLayout(boolean compact) {
+        contentContainer.removeAll();
+
+        if (compact) {
+            // Sesuai permintaan: Hanya tampilkan Pencarian, Estimasi Biaya, dan Konfirmasi
+            ResponsiveScrollPanel compactBox = new ResponsiveScrollPanel(new BoxLayout(contentContainer, BoxLayout.Y_AXIS));
+            compactBox.setLayout(new BoxLayout(compactBox, BoxLayout.Y_AXIS));
+            compactBox.setOpaque(false);
+            compactBox.setBorder(new EmptyBorder(0, 0, 10, 0));
+
+            searchCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+            feeCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+            actionRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            compactBox.add(searchCard);
+            compactBox.add(Box.createVerticalStrut(10));
+            compactBox.add(feeCard);
+            compactBox.add(Box.createVerticalStrut(10));
+            compactBox.add(actionRow);
+
+            JScrollPane scroll = new JScrollPane(compactBox);
+            scroll.setBorder(null);
+            scroll.setOpaque(false);
+            scroll.getViewport().setOpaque(false);
+            scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+            scroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
+            scroll.getVerticalScrollBar().setUnitIncrement(16);
+
+            contentContainer.add(scroll, BorderLayout.CENTER);
+        } else {
+            // Normal: 2 Kolom proporsional (42% kiri, 58% kanan) tanpa scrollbar
+            JPanel split = new JPanel(new GridBagLayout());
+            split.setOpaque(false);
+
+            JPanel leftCol = new JPanel(new BorderLayout(0, 10));
+            leftCol.setOpaque(false);
+            leftCol.add(searchCard, BorderLayout.NORTH);
+            leftCol.add(rateCard, BorderLayout.CENTER);
+
+            JPanel rightCol = new JPanel(new BorderLayout(0, 10));
+            rightCol.setOpaque(false);
+            rightCol.add(vehicleInfoCard, BorderLayout.NORTH);
+
+            JPanel rightBottom = new JPanel(new BorderLayout(0, 10));
+            rightBottom.setOpaque(false);
+            rightBottom.add(feeCard, BorderLayout.CENTER);
+            rightBottom.add(actionRow, BorderLayout.SOUTH);
+            rightCol.add(rightBottom, BorderLayout.CENTER);
+
+            GridBagConstraints gbc = new GridBagConstraints();
+            gbc.fill = GridBagConstraints.BOTH;
+            gbc.gridy = 0;
+            gbc.weighty = 1.0;
+
+            gbc.gridx = 0;
+            gbc.weightx = 0.42;
+            gbc.insets = new Insets(0, 0, 0, 10);
+            split.add(leftCol, gbc);
+
+            gbc.gridx = 1;
+            gbc.weightx = 0.58;
+            gbc.insets = new Insets(0, 0, 0, 0);
+            split.add(rightCol, gbc);
+
+            contentContainer.add(split, BorderLayout.CENTER);
+        }
+
+        contentContainer.revalidate();
+        contentContainer.repaint();
     }
 
     private JPanel createRateRow(String col1, String col2, boolean isHeader, boolean isHighlighted) {
@@ -361,6 +447,8 @@ public class ExitPanel extends JPanel {
         JLabel lbl = new JLabel(labelText);
         lbl.setFont(UITheme.FONT_TABLE);
         lbl.setForeground(UITheme.COLOR_TEXT_MUTED);
+        lbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+        valueLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         cell.add(lbl);
         cell.add(Box.createVerticalStrut(2));
@@ -394,19 +482,13 @@ public class ExitPanel extends JPanel {
                     expectedFee = preview.getFee();
                     verifiedPlate = preview.getPlate();
 
-                    // Update UI Rincian
                     statusBadgeLabel.setText("STATUS: TERDAFTAR");
                     statusBadgeLabel.setForeground(UITheme.COLOR_SUCCESS_TEXT);
                     statusBadgePanel.setBackground(UITheme.COLOR_SUCCESS_BG);
 
                     valPlateLabel.setText(preview.getPlate());
-                    String icon = switch (preview.getType()) {
-                        case MOTOR -> "🏍  Motor";
-                        case MOBIL -> "🚗  Mobil";
-                        case TRUK -> "🚚  Truk";
-                    };
-                    valTypeLabel.setText(icon);
-                    valSlotLabel.setText("📍 " + preview.getSlotCode());
+                    valTypeLabel.setText(preview.getType().getLabel());
+                    valSlotLabel.setText(preview.getSlotCode());
 
                     valEntryTimeLabel.setText(Formatter.formatDisplay(preview.getEntryTime()));
                     valExitTimeLabel.setText(Formatter.formatDisplay(preview.getExitTime()));
@@ -415,7 +497,6 @@ public class ExitPanel extends JPanel {
                     long hours = Math.max(1L, (dur.getSeconds() + 3599L) / 3600L);
                     valDurationLabel.setText(String.format("%s (Dibulatkan %d Jam)", Formatter.formatDurationDescriptive(dur), hours));
 
-                    // Update Estimasi Biaya
                     VehicleType vt = preview.getType();
                     formulaLabel.setText(String.format("%s x %d Jam", Formatter.formatRupiah(vt.getHourlyRate()), hours));
                     totalFeeBigLabel.setText("IDR " + Formatter.formatRupiah(preview.getFee()));
@@ -525,6 +606,32 @@ public class ExitPanel extends JPanel {
         resetButton.setEnabled(enabled);
         if (!enabled) {
             checkOutButton.setEnabled(false);
+        }
+    }
+
+    private static class ResponsiveScrollPanel extends JPanel implements Scrollable {
+        public ResponsiveScrollPanel(LayoutManager layout) {
+            super(layout);
+        }
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 16;
+        }
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 64;
         }
     }
 }
