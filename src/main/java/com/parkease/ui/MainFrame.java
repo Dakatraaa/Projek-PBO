@@ -57,6 +57,9 @@ public final class MainFrame extends JFrame {
             button.setBackground(UITheme.COLOR_NAVY);
             button.setForeground(Color.WHITE);
             button.setOpaque(true);
+            button.setFocusPainted(false);
+            button.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
+            button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             button.addActionListener(event -> showPage(name));
             group.add(button);
             navigation.put(name, button);
@@ -152,6 +155,7 @@ public final class MainFrame extends JFrame {
             boolean selected = page.equals(name);
             button.setBackground(selected ? UITheme.COLOR_CARD_BG : UITheme.COLOR_NAVY);
             button.setForeground(selected ? UITheme.COLOR_NAVY : Color.WHITE);
+            button.setFont(selected ? UITheme.FONT_BOLD : UITheme.FONT_REGULAR);
         });
         layout.show(pages, name);
         if (ACTIVE_PAGE.equals(name)) {

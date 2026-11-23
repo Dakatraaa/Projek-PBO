@@ -20,7 +20,7 @@ public final class UITheme {
     public static final Color COLOR_BORDER = Color.decode("#E2E8F0");          // Garis pemisah / border kartu (Slate 200)
     public static final Color COLOR_BORDER_STRONG = Color.decode("#CBD5E1");   // Border input / elemen fokus (Slate 300)
 
-    public static final Color COLOR_NAVY = Color.decode("#3B82F6");            // Sidebar utama (Biru primer)
+    public static final Color COLOR_NAVY = Color.decode("#1E40AF");            // Sidebar utama (Biru royal elegan, kontras tinggi)
     public static final Color COLOR_PRIMARY = Color.decode("#3B82F6");         // Biru aksi primer (Blue 500)
     public static final Color COLOR_PRIMARY_HOVER = Color.decode("#2563EB");   // Biru hover (Blue 600)
     public static final Color COLOR_PRIMARY_LIGHT = Color.decode("#EFF6FF");   // Latar biru muda aksen (Blue 50)
