@@ -55,9 +55,12 @@ public class ExitPanel extends JPanel {
     private String verifiedPlate = null;
 
     // Label tarif dinamis
-    private JLabel motorRateValLabel;
-    private JLabel carRateValLabel;
-    private JLabel truckRateValLabel;
+    private JLabel motorFirstRateLabel;
+    private JLabel motorHourlyRateLabel;
+    private JLabel carFirstRateLabel;
+    private JLabel carHourlyRateLabel;
+    private JLabel truckFirstRateLabel;
+    private JLabel truckHourlyRateLabel;
     private JButton gearButton;
 
     // Komponen Kartu untuk Tata Letak Responsif
@@ -170,14 +173,17 @@ public class ExitPanel extends JPanel {
         JPanel rateRows = new JPanel(new GridLayout(4, 1, 0, 4));
         rateRows.setOpaque(false);
 
-        motorRateValLabel = new JLabel();
-        carRateValLabel = new JLabel();
-        truckRateValLabel = new JLabel();
+        motorFirstRateLabel = new JLabel();
+        motorHourlyRateLabel = new JLabel();
+        carFirstRateLabel = new JLabel();
+        carHourlyRateLabel = new JLabel();
+        truckFirstRateLabel = new JLabel();
+        truckHourlyRateLabel = new JLabel();
 
-        rateRows.add(createRateRow("Jenis Kendaraan", "Tarif / Jam", true, false));
-        rateRows.add(createRateRow("Sepeda Motor", motorRateValLabel, false, false));
-        rateRows.add(createRateRow("Mobil Penumpang", carRateValLabel, false, false));
-        rateRows.add(createRateRow("Truk / Bus", truckRateValLabel, false, true));
+        rateRows.add(createRateRow("Jenis Kendaraan", new JLabel("Jam ke-1"), new JLabel("Berikutnya"), true, false));
+        rateRows.add(createRateRow("Sepeda Motor", motorFirstRateLabel, motorHourlyRateLabel, false, false));
+        rateRows.add(createRateRow("Mobil Penumpang", carFirstRateLabel, carHourlyRateLabel, false, false));
+        rateRows.add(createRateRow("Truk", truckFirstRateLabel, truckHourlyRateLabel, false, false));
         rateCard.add(rateRows, BorderLayout.CENTER);
 
         updateRateLabels();
@@ -390,7 +396,7 @@ public class ExitPanel extends JPanel {
                 @Override
                 public Dimension getPreferredSize() {
                     Dimension d = super.getPreferredSize();
-                    return new Dimension(310, d.height);
+                    return new Dimension(320, d.height);
                 }
             };
             leftCol.setLayout(new BoxLayout(leftCol, BoxLayout.Y_AXIS));
@@ -432,11 +438,7 @@ public class ExitPanel extends JPanel {
         contentContainer.repaint();
     }
 
-    private JPanel createRateRow(String col1, String col2, boolean isHeader, boolean isHighlighted) {
-        return createRateRow(col1, new JLabel(col2), isHeader, isHighlighted);
-    }
-
-    private JPanel createRateRow(String col1, JLabel l2, boolean isHeader, boolean isHighlighted) {
+    private JPanel createRateRow(String col1, JLabel l2, JLabel l3, boolean isHeader, boolean isHighlighted) {
         JPanel r = new JPanel(new BorderLayout());
         r.setOpaque(false);
 
@@ -447,21 +449,41 @@ public class ExitPanel extends JPanel {
             l1.setForeground(UITheme.COLOR_TEXT_MUTED);
             l2.setFont(UITheme.FONT_BOLD);
             l2.setForeground(UITheme.COLOR_TEXT_MUTED);
+            l3.setFont(UITheme.FONT_BOLD);
+            l3.setForeground(UITheme.COLOR_TEXT_MUTED);
         } else {
             l1.setFont(UITheme.FONT_REGULAR);
             l2.setFont(UITheme.FONT_BOLD);
+            l3.setFont(UITheme.FONT_BOLD);
             if (isHighlighted) {
                 l1.setForeground(UITheme.COLOR_PRIMARY);
                 l2.setForeground(UITheme.COLOR_PRIMARY);
+                l3.setForeground(UITheme.COLOR_PRIMARY);
             } else {
                 l1.setForeground(UITheme.COLOR_TEXT_MAIN);
                 l2.setForeground(UITheme.COLOR_TEXT_MAIN);
+                l3.setForeground(UITheme.COLOR_TEXT_MAIN);
             }
         }
 
+        l2.setHorizontalAlignment(SwingConstants.RIGHT);
+        l2.setPreferredSize(new Dimension(68, 18));
+
+        l3.setHorizontalAlignment(SwingConstants.RIGHT);
+        l3.setPreferredSize(new Dimension(74, 18));
+
+        JPanel rightBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        rightBox.setOpaque(false);
+        rightBox.add(l2);
+        rightBox.add(l3);
+
         r.add(l1, BorderLayout.WEST);
-        r.add(l2, BorderLayout.EAST);
+        r.add(rightBox, BorderLayout.EAST);
         return r;
+    }
+
+    private JPanel createRateRow(String col1, String col2, boolean isHeader, boolean isHighlighted) {
+        return createRateRow(col1, new JLabel(col2), new JLabel(""), isHeader, isHighlighted);
     }
 
     private JPanel createLabeledCell(String labelText, JLabel valueLabel) {
@@ -632,30 +654,36 @@ public class ExitPanel extends JPanel {
 
     private void updateRateLabels() {
         FeeCalculator calc = parkingService.getFeeCalculator();
-        long motorRate = VehicleType.MOTOR.getFirstHourRate();
-        long carRate = VehicleType.MOBIL.getFirstHourRate();
-        long truckRate = VehicleType.TRUK.getFirstHourRate();
+        long motorFirst = VehicleType.MOTOR.getFirstHourRate();
         long motorHourly = VehicleType.MOTOR.getHourlyRate();
+        long carFirst = VehicleType.MOBIL.getFirstHourRate();
         long carHourly = VehicleType.MOBIL.getHourlyRate();
+        long truckFirst = VehicleType.TRUK.getFirstHourRate();
         long truckHourly = VehicleType.TRUK.getHourlyRate();
 
         if (calc instanceof DefaultFeeCalculator dfc) {
-            motorRate = dfc.getFirstHourRate(VehicleType.MOTOR);
-            carRate = dfc.getFirstHourRate(VehicleType.MOBIL);
-            truckRate = dfc.getFirstHourRate(VehicleType.TRUK);
+            motorFirst = dfc.getFirstHourRate(VehicleType.MOTOR);
             motorHourly = dfc.getHourlyRate(VehicleType.MOTOR);
+            carFirst = dfc.getFirstHourRate(VehicleType.MOBIL);
             carHourly = dfc.getHourlyRate(VehicleType.MOBIL);
+            truckFirst = dfc.getFirstHourRate(VehicleType.TRUK);
             truckHourly = dfc.getHourlyRate(VehicleType.TRUK);
         }
 
-        motorRateValLabel.setText(Formatter.formatRupiah(motorRate));
-        motorRateValLabel.setToolTipText("Jam ke-1: " + Formatter.formatRupiah(motorRate) + " | Jam berikutnya: " + Formatter.formatRupiah(motorHourly) + "/jam");
+        motorFirstRateLabel.setText(Formatter.formatRupiah(motorFirst));
+        motorHourlyRateLabel.setText(Formatter.formatRupiah(motorHourly));
+        motorFirstRateLabel.setToolTipText("Jam ke-1: " + Formatter.formatRupiah(motorFirst));
+        motorHourlyRateLabel.setToolTipText("Tiap jam berikutnya: " + Formatter.formatRupiah(motorHourly) + "/jam");
 
-        carRateValLabel.setText(Formatter.formatRupiah(carRate));
-        carRateValLabel.setToolTipText("Jam ke-1: " + Formatter.formatRupiah(carRate) + " | Jam berikutnya: " + Formatter.formatRupiah(carHourly) + "/jam");
+        carFirstRateLabel.setText(Formatter.formatRupiah(carFirst));
+        carHourlyRateLabel.setText(Formatter.formatRupiah(carHourly));
+        carFirstRateLabel.setToolTipText("Jam ke-1: " + Formatter.formatRupiah(carFirst));
+        carHourlyRateLabel.setToolTipText("Tiap jam berikutnya: " + Formatter.formatRupiah(carHourly) + "/jam");
 
-        truckRateValLabel.setText(Formatter.formatRupiah(truckRate));
-        truckRateValLabel.setToolTipText("Jam ke-1: " + Formatter.formatRupiah(truckRate) + " | Jam berikutnya: " + Formatter.formatRupiah(truckHourly) + "/jam");
+        truckFirstRateLabel.setText(Formatter.formatRupiah(truckFirst));
+        truckHourlyRateLabel.setText(Formatter.formatRupiah(truckHourly));
+        truckFirstRateLabel.setToolTipText("Jam ke-1: " + Formatter.formatRupiah(truckFirst));
+        truckHourlyRateLabel.setToolTipText("Tiap jam berikutnya: " + Formatter.formatRupiah(truckHourly) + "/jam");
     }
 
     private void showTariffSettingDialog() {
@@ -706,7 +734,7 @@ public class ExitPanel extends JPanel {
         centerPanel.add(Box.createVerticalStrut(10));
         centerPanel.add(createVehicleRateCard("Mobil Penumpang", mobilFirstField, mobilHourlyField));
         centerPanel.add(Box.createVerticalStrut(10));
-        centerPanel.add(createVehicleRateCard("Truk / Bus", trukFirstField, trukHourlyField));
+        centerPanel.add(createVehicleRateCard("Truk", trukFirstField, trukHourlyField));
 
         dialog.add(centerPanel, BorderLayout.CENTER);
 
