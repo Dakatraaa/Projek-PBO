@@ -211,9 +211,9 @@ public class ExitPanel extends JPanel {
                 super.paintComponent(g);
             }
         };
-        gearButton.setIcon(new GearIcon(17, UITheme.COLOR_TEXT_MUTED));
-        gearButton.setRolloverIcon(new GearIcon(17, UITheme.COLOR_PRIMARY));
-        gearButton.setPressedIcon(new GearIcon(17, UITheme.COLOR_PRIMARY_HOVER));
+        ImageIcon rawIcon = new ImageIcon(getClass().getResource("/images/gear_icon.png"));
+        Image scaledDefault = rawIcon.getImage().getScaledInstance(20, 20, Image.SCALE_SMOOTH);
+        gearButton.setIcon(new ImageIcon(scaledDefault));
         gearButton.setToolTipText("Pengaturan Tarif Parkir (Owner)");
         gearButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         gearButton.setPreferredSize(new Dimension(28, 28));
@@ -870,72 +870,7 @@ public class ExitPanel extends JPanel {
         }
     }
 
-    private static class GearIcon implements Icon {
-        private final int size;
-        private final Color color;
 
-        public GearIcon(int size, Color color) {
-            this.size = size;
-            this.color = color;
-        }
-
-        @Override
-        public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.translate(x, y);
-            g2.setColor(color);
-
-            double cx = size / 2.0;
-            double cy = size / 2.0;
-            double rOut = size / 2.0 - 0.5;
-            double rBody = size * 0.36;
-            double rHole = size * 0.18;
-            int teeth = 8;
-            double toothWidthAngle = Math.PI / teeth * 0.55;
-
-            // Gambar gigi gear
-            for (int i = 0; i < teeth; i++) {
-                double midAngle = i * (2.0 * Math.PI / teeth);
-                double a1 = midAngle - toothWidthAngle;
-                double a2 = midAngle + toothWidthAngle;
-                int[] xPoints = {
-                    (int) Math.round(cx + rBody * Math.cos(a1)),
-                    (int) Math.round(cx + rOut * Math.cos(a1)),
-                    (int) Math.round(cx + rOut * Math.cos(a2)),
-                    (int) Math.round(cx + rBody * Math.cos(a2))
-                };
-                int[] yPoints = {
-                    (int) Math.round(cy + rBody * Math.sin(a1)),
-                    (int) Math.round(cy + rOut * Math.sin(a1)),
-                    (int) Math.round(cy + rOut * Math.sin(a2)),
-                    (int) Math.round(cy + rBody * Math.sin(a2))
-                };
-                g2.fillPolygon(xPoints, yPoints, 4);
-            }
-
-            // Badan gear
-            g2.fillOval((int) Math.round(cx - rBody), (int) Math.round(cy - rBody), (int) Math.round(rBody * 2), (int) Math.round(rBody * 2));
-
-            // Lubang tengah gear
-            Color bg = (c != null && c.getParent() != null && c.getParent().getBackground() != null)
-                    ? c.getParent().getBackground() : Color.WHITE;
-            g2.setColor(bg);
-            g2.fillOval((int) Math.round(cx - rHole), (int) Math.round(cy - rHole), (int) Math.round(rHole * 2), (int) Math.round(rHole * 2));
-
-            g2.dispose();
-        }
-
-        @Override
-        public int getIconWidth() {
-            return size;
-        }
-
-        @Override
-        public int getIconHeight() {
-            return size;
-        }
-    }
 
     private void setButtonsEnabled(boolean enabled) {
         searchButton.setEnabled(enabled);
