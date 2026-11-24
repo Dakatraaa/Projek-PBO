@@ -133,5 +133,35 @@ class DefaultFeeCalculatorTest {
         assertThrows(NullPointerException.class, () -> calculator.calculate(null, Duration.ofHours(1)));
         assertThrows(NullPointerException.class, () -> calculator.calculate(motor, null));
     }
+
+    @Test
+    @DisplayName("Konfigurasi tarif dinamis owner bekerja dengan benar")
+    void testCustomRatesConfiguration() {
+        DefaultFeeCalculator dfc = (DefaultFeeCalculator) calculator;
+        // Ubah tarif mobil: jam ke-1 = 6000, jam berikutnya = 4000
+        dfc.setRate(com.parkease.model.VehicleType.MOBIL, 6_000L, 4_000L);
+        assertEquals(6_000L, dfc.getFirstHourRate(com.parkease.model.VehicleType.MOBIL));
+        assertEquals(4_000L, dfc.getHourlyRate(com.parkease.model.VehicleType.MOBIL));
+
+        // 2 jam 10 menit -> 3 jam tagihan: 6000 + 2 * 4000 = 14000
+        Duration duration = Duration.ofHours(2).plusMinutes(10);
+        assertEquals(14_000L, dfc.calculate(mobil, duration));
+
+        // Reset ke default
+        dfc.resetToDefaults();
+        assertEquals(5_000L, dfc.getFirstHourRate(com.parkease.model.VehicleType.MOBIL));
+        assertEquals(3_000L, dfc.getHourlyRate(com.parkease.model.VehicleType.MOBIL));
+        assertEquals(11_000L, dfc.calculate(mobil, duration));
+    }
+
+    @Test
+    @DisplayName("Validasi tarif negatif melempar IllegalArgumentException")
+    void testNegativeRateThrowsException() {
+        DefaultFeeCalculator dfc = (DefaultFeeCalculator) calculator;
+        assertThrows(IllegalArgumentException.class,
+                () -> dfc.setRate(com.parkease.model.VehicleType.MOTOR, -1000L, 1000L));
+        assertThrows(IllegalArgumentException.class,
+                () -> dfc.setRate(com.parkease.model.VehicleType.MOTOR, 2000L, -500L));
+    }
 }
 

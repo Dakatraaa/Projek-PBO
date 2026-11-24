@@ -252,6 +252,13 @@ public class ParkingService {
     }
 
     /**
+     * Mengembalikan kalkulator tarif parkir yang digunakan layanan.
+     */
+    public FeeCalculator getFeeCalculator() {
+        return fees;
+    }
+
+    /**
      * Menghapus seluruh riwayat transaksi yang sudah nonaktif/selesai (status != ACTIVE).
      * Transaksi yang masih aktif parkir dan slot yang ditempati tetap aman dipertahankan.
      * @return jumlah transaksi nonaktif yang dihapus

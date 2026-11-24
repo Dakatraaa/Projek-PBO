@@ -262,56 +262,36 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
     }
 
     /**
-     * Membangun tampilan kartu denah parkir 2D visual lengkap dengan lajur jalan masuk/keluar,
-     * garis marka sirkulasi (Jalur 1..4), dan blok baris slot parkir.
+     * Membangun tampilan kartu denah parkir visual yang bersih untuk kemudahan presentasi.
+     * Terbagi menjadi 3 blok zona (Baris A-F) dengan petak slot parkir teratur.
      */
     private ResponsiveScrollPanel buildParkingMapCard() {
         ResponsiveScrollPanel card = new ResponsiveScrollPanel();
         card.setOpaque(false);
         card.setBorder(new EmptyBorder(10, 10, 10, 10));
-        card.setLayout(new BorderLayout(8, 0));
+        card.setLayout(new BorderLayout(0, 0));
 
-        // Lajur Jalan Masuk & Keluar di sisi kiri
-        JPanel driveway = createDrivewayPanel();
-        card.add(driveway, BorderLayout.WEST);
-
-        // Area Blok Parkir & Jalur Sirkulasi
+        // Area Blok Baris Parkir
         JPanel mapArea = new JPanel();
         mapArea.setOpaque(false);
         mapArea.setLayout(new BoxLayout(mapArea, BoxLayout.Y_AXIS));
 
-        // JALUR 1 (Lajur Atas)
-        mapArea.add(createLaneSeparator("Jalur 1"));
-        mapArea.add(Box.createVerticalStrut(3));
-
-        // BLOK 1: ZONA MOTOR (Baris A & B back-to-back)
+        // BLOK 1: ZONA MOTOR (Baris A & B)
         mapArea.add(createParkingRow("A", rowPanelM1));
-        mapArea.add(Box.createVerticalStrut(3));
+        mapArea.add(Box.createVerticalStrut(4));
         mapArea.add(createParkingRow("B", rowPanelM2));
-        mapArea.add(Box.createVerticalStrut(6));
+        mapArea.add(Box.createVerticalStrut(14));
 
-        // JALUR 2 (Lajur Tengah 1)
-        mapArea.add(createLaneSeparator("Jalur 2"));
-        mapArea.add(Box.createVerticalStrut(3));
-
-        // BLOK 2: ZONA MOBIL 1 (Baris C & D back-to-back)
+        // BLOK 2: ZONA MOBIL 1 (Baris C & D)
         mapArea.add(createParkingRow("C", rowPanelC1));
-        mapArea.add(Box.createVerticalStrut(3));
+        mapArea.add(Box.createVerticalStrut(4));
         mapArea.add(createParkingRow("D", rowPanelC2));
-        mapArea.add(Box.createVerticalStrut(6));
+        mapArea.add(Box.createVerticalStrut(14));
 
-        // JALUR 3 (Lajur Tengah 2)
-        mapArea.add(createLaneSeparator("Jalur 3"));
-        mapArea.add(Box.createVerticalStrut(3));
-
-        // BLOK 3: ZONA MOBIL 2 & TRUK (Baris E & F back-to-back)
+        // BLOK 3: ZONA MOBIL 2 & TRUK (Baris E & F)
         mapArea.add(createParkingRow("E", rowPanelC3));
-        mapArea.add(Box.createVerticalStrut(3));
+        mapArea.add(Box.createVerticalStrut(4));
         mapArea.add(createParkingRow("F", rowPanelT1));
-        mapArea.add(Box.createVerticalStrut(6));
-
-        // JALUR 4 (Lajur Bawah Menuju Keluar)
-        mapArea.add(createLaneSeparator("Jalur 4"));
 
         card.add(mapArea, BorderLayout.CENTER);
         return card;
@@ -330,106 +310,6 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
         rowPanel.setOpaque(false);
         container.add(rowPanel, BorderLayout.CENTER);
         return container;
-    }
-
-    private static JPanel createLaneSeparator(String laneName) {
-        JPanel p = new JPanel() {
-            @Override
-            protected void paintComponent(Graphics g) {
-                super.paintComponent(g);
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                int w = getWidth();
-                int h = getHeight();
-
-                // Teks nama jalur (Jalur 1, Jalur 2, dst)
-                g2.setFont(new Font(UITheme.FONT_REGULAR.getName(), Font.BOLD, 11));
-                g2.setColor(new Color(37, 99, 235)); // Blue 600
-                FontMetrics fm = g2.getFontMetrics();
-                int textW = fm.stringWidth(laneName);
-                int textY = (h - fm.getHeight()) / 2 + fm.getAscent();
-                g2.drawString(laneName, 4, textY);
-
-                // Garis marka sirkulasi putus-putus
-                g2.setColor(new Color(191, 219, 254)); // Blue 200
-                float[] dash = {6.0f, 6.0f};
-                g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10.0f, dash, 0.0f));
-                int lineY = h / 2;
-                g2.drawLine(textW + 12, lineY, w - 4, lineY);
-                g2.dispose();
-            }
-        };
-        p.setOpaque(false);
-        p.setPreferredSize(new Dimension(0, 18));
-        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, 18));
-        return p;
-    }
-
-    private static JPanel createDrivewayPanel() {
-        JPanel p = new JPanel() {
-            @Override
-            protected void paintComponent(Graphics g) {
-                super.paintComponent(g);
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                int w = getWidth();
-                int h = getHeight();
-
-                // Latar aspal jalan masuk/keluar
-                g2.setColor(new Color(248, 250, 252)); // Slate 50
-                g2.fillRoundRect(0, 0, w, h, 6, 6);
-
-                // Garis batas putus-putus di sisi kanan (antara jalan dan slot parkir)
-                g2.setColor(new Color(203, 213, 225)); // Slate 300
-                float[] vdash = {5.0f, 5.0f};
-                g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10.0f, vdash, 0.0f));
-                g2.drawLine(w - 2, 6, w - 2, h - 6);
-
-                // Garis tengah jalan
-                g2.setColor(new Color(226, 232, 240));
-                g2.drawLine(w / 2, 48, w / 2, h - 48);
-
-                // 1. GERBANG MASUK (ATAS)
-                // Palang pintu masuk
-                g2.setColor(new Color(245, 158, 11)); // Amber 500
-                g2.setStroke(new BasicStroke(3.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g2.drawLine(10, 14, 42, 24);
-                g2.setColor(new Color(30, 41, 59));
-                g2.fillOval(8, 18, 7, 7);
-
-                // Teks "Masuk"
-                g2.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, 10));
-                g2.setColor(new Color(30, 41, 59));
-                FontMetrics fm = g2.getFontMetrics();
-                int mw = fm.stringWidth("Masuk");
-                g2.drawString("Masuk", (w - mw) / 2, 38);
-
-                // Panah alur sirkulasi
-                g2.setColor(new Color(148, 163, 184));
-                g2.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, 14));
-                g2.drawString("↓", (w - 8) / 2, h / 3);
-                g2.drawString("↓", (w - 8) / 2, (h * 2) / 3);
-
-                // 2. GERBANG KELUAR (BAWAH)
-                int kw = fm.stringWidth("Keluar");
-                g2.setFont(new Font(UITheme.FONT_BOLD.getName(), Font.BOLD, 10));
-                g2.setColor(new Color(30, 41, 59));
-                g2.drawString("Keluar", (w - kw) / 2, h - 26);
-
-                // Palang pintu keluar
-                g2.setColor(new Color(245, 158, 11));
-                g2.setStroke(new BasicStroke(3.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g2.drawLine(10, h - 18, 42, h - 8);
-                g2.setColor(new Color(30, 41, 59));
-                g2.fillOval(8, h - 14, 7, 7);
-
-                g2.dispose();
-            }
-        };
-        p.setOpaque(false);
-        p.setPreferredSize(new Dimension(54, 0));
-        p.setMinimumSize(new Dimension(54, 0));
-        return p;
     }
 
     private void rebuildLayout(boolean compact) {
@@ -703,10 +583,9 @@ public class SlotGridPanel extends JPanel implements ParkingListener {
                     int cw = fm.stringWidth(code);
                     g2.drawString(code, (w - cw) / 2, 16);
 
-                    // Garis panduan marka tengah slot kosong
+                    // Garis kotak panduan slot kosong (garis solid bersih)
                     g2.setColor(new Color(226, 232, 240));
-                    float[] dash = {4f, 4f};
-                    g2.setStroke(new BasicStroke(1.0f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10.0f, dash, 0.0f));
+                    g2.setStroke(new BasicStroke(1.0f));
                     g2.drawRoundRect(8, 22, w - 17, h - 30, 4, 4);
 
                     g2.setColor(new Color(148, 163, 184));

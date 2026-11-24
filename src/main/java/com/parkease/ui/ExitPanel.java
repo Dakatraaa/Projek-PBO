@@ -3,6 +3,8 @@ package com.parkease.ui;
 import com.parkease.model.ParkingException;
 import com.parkease.model.Transaction;
 import com.parkease.model.VehicleType;
+import com.parkease.service.DefaultFeeCalculator;
+import com.parkease.service.FeeCalculator;
 import com.parkease.service.ParkingService;
 import com.parkease.util.Formatter;
 
@@ -51,6 +53,12 @@ public class ExitPanel extends JPanel {
 
     private Long expectedFee = null;
     private String verifiedPlate = null;
+
+    // Label tarif dinamis
+    private JLabel motorRateValLabel;
+    private JLabel carRateValLabel;
+    private JLabel truckRateValLabel;
+    private JButton gearButton;
 
     // Komponen Kartu untuk Tata Letak Responsif
     private JPanel searchCard;
@@ -152,7 +160,7 @@ public class ExitPanel extends JPanel {
 
     private void buildRateCard() {
         rateCard = UITheme.createCardPanel();
-        rateCard.setLayout(new BorderLayout(0, 8));
+        rateCard.setLayout(new BorderLayout(0, 10));
 
         JLabel rateTitle = new JLabel("Ringkasan Tarif Parkir");
         rateTitle.setFont(UITheme.FONT_SUBTITLE);
@@ -162,11 +170,54 @@ public class ExitPanel extends JPanel {
         JPanel rateRows = new JPanel(new GridLayout(4, 1, 0, 4));
         rateRows.setOpaque(false);
 
+        motorRateValLabel = new JLabel();
+        carRateValLabel = new JLabel();
+        truckRateValLabel = new JLabel();
+
         rateRows.add(createRateRow("Jenis Kendaraan", "Tarif / Jam", true, false));
-        rateRows.add(createRateRow("Sepeda Motor", "Rp 2.000", false, false));
-        rateRows.add(createRateRow("Mobil Penumpang", "Rp 5.000", false, false));
-        rateRows.add(createRateRow("Truk / Bus", "Rp 8.000", false, true));
+        rateRows.add(createRateRow("Sepeda Motor", motorRateValLabel, false, false));
+        rateRows.add(createRateRow("Mobil Penumpang", carRateValLabel, false, false));
+        rateRows.add(createRateRow("Truk / Bus", truckRateValLabel, false, true));
         rateCard.add(rateRows, BorderLayout.CENTER);
+
+        updateRateLabels();
+
+        // Pojok kiri bawah: Icon gear minimalis tanpa tulisan
+        JPanel bottomRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        bottomRow.setOpaque(false);
+        bottomRow.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+
+        gearButton = new JButton() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                if (getModel().isPressed()) {
+                    g2.setColor(new Color(226, 232, 240));
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
+                } else if (getModel().isRollover()) {
+                    g2.setColor(new Color(241, 245, 249));
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
+                    g2.setColor(UITheme.COLOR_BORDER);
+                    g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 6, 6);
+                }
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        gearButton.setIcon(new GearIcon(17, UITheme.COLOR_TEXT_MUTED));
+        gearButton.setRolloverIcon(new GearIcon(17, UITheme.COLOR_PRIMARY));
+        gearButton.setPressedIcon(new GearIcon(17, UITheme.COLOR_PRIMARY_HOVER));
+        gearButton.setToolTipText("Pengaturan Tarif Parkir (Owner)");
+        gearButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        gearButton.setPreferredSize(new Dimension(28, 28));
+        gearButton.setContentAreaFilled(false);
+        gearButton.setFocusPainted(false);
+        gearButton.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
+        gearButton.addActionListener(e -> showTariffSettingDialog());
+
+        bottomRow.add(gearButton);
+        rateCard.add(bottomRow, BorderLayout.SOUTH);
     }
 
     private void buildVehicleInfoCard() {
@@ -382,11 +433,14 @@ public class ExitPanel extends JPanel {
     }
 
     private JPanel createRateRow(String col1, String col2, boolean isHeader, boolean isHighlighted) {
+        return createRateRow(col1, new JLabel(col2), isHeader, isHighlighted);
+    }
+
+    private JPanel createRateRow(String col1, JLabel l2, boolean isHeader, boolean isHighlighted) {
         JPanel r = new JPanel(new BorderLayout());
         r.setOpaque(false);
 
         JLabel l1 = new JLabel(col1);
-        JLabel l2 = new JLabel(col2);
 
         if (isHeader) {
             l1.setFont(UITheme.FONT_BOLD);
@@ -465,7 +519,20 @@ public class ExitPanel extends JPanel {
                     valDurationLabel.setText(Formatter.formatDurationDescriptive(dur));
 
                     VehicleType vt = preview.getType();
-                    formulaLabel.setText(String.format("Dibulatkan %d Jam x %s", hours, Formatter.formatRupiah(vt.getHourlyRate())));
+                    FeeCalculator calc = parkingService.getFeeCalculator();
+                    long firstHour = vt.getFirstHourRate();
+                    long hourly = vt.getHourlyRate();
+                    if (calc instanceof DefaultFeeCalculator dfc) {
+                        firstHour = dfc.getFirstHourRate(vt);
+                        hourly = dfc.getHourlyRate(vt);
+                    }
+
+                    if (hours <= 1) {
+                        formulaLabel.setText(String.format("1 Jam (Tarif awal %s)", Formatter.formatRupiah(firstHour)));
+                    } else {
+                        formulaLabel.setText(String.format("Dibulatkan %d Jam (%s + %d x %s)",
+                                hours, Formatter.formatRupiah(firstHour), (hours - 1), Formatter.formatRupiah(hourly)));
+                    }
                     totalFeeBigLabel.setText("IDR " + Formatter.formatRupiah(preview.getFee()));
 
                     checkOutButton.setEnabled(true);
@@ -563,10 +630,292 @@ public class ExitPanel extends JPanel {
         totalFeeBigLabel.setText("IDR Rp 0");
     }
 
+    private void updateRateLabels() {
+        FeeCalculator calc = parkingService.getFeeCalculator();
+        long motorRate = VehicleType.MOTOR.getFirstHourRate();
+        long carRate = VehicleType.MOBIL.getFirstHourRate();
+        long truckRate = VehicleType.TRUK.getFirstHourRate();
+        long motorHourly = VehicleType.MOTOR.getHourlyRate();
+        long carHourly = VehicleType.MOBIL.getHourlyRate();
+        long truckHourly = VehicleType.TRUK.getHourlyRate();
+
+        if (calc instanceof DefaultFeeCalculator dfc) {
+            motorRate = dfc.getFirstHourRate(VehicleType.MOTOR);
+            carRate = dfc.getFirstHourRate(VehicleType.MOBIL);
+            truckRate = dfc.getFirstHourRate(VehicleType.TRUK);
+            motorHourly = dfc.getHourlyRate(VehicleType.MOTOR);
+            carHourly = dfc.getHourlyRate(VehicleType.MOBIL);
+            truckHourly = dfc.getHourlyRate(VehicleType.TRUK);
+        }
+
+        motorRateValLabel.setText(Formatter.formatRupiah(motorRate));
+        motorRateValLabel.setToolTipText("Jam ke-1: " + Formatter.formatRupiah(motorRate) + " | Jam berikutnya: " + Formatter.formatRupiah(motorHourly) + "/jam");
+
+        carRateValLabel.setText(Formatter.formatRupiah(carRate));
+        carRateValLabel.setToolTipText("Jam ke-1: " + Formatter.formatRupiah(carRate) + " | Jam berikutnya: " + Formatter.formatRupiah(carHourly) + "/jam");
+
+        truckRateValLabel.setText(Formatter.formatRupiah(truckRate));
+        truckRateValLabel.setToolTipText("Jam ke-1: " + Formatter.formatRupiah(truckRate) + " | Jam berikutnya: " + Formatter.formatRupiah(truckHourly) + "/jam");
+    }
+
+    private void showTariffSettingDialog() {
+        FeeCalculator calc = parkingService.getFeeCalculator();
+        if (!(calc instanceof DefaultFeeCalculator dfc)) {
+            JOptionPane.showMessageDialog(this,
+                    "Kalkulator tarif saat ini tidak mendukung perubahan dinamis.",
+                    "Informasi", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        Window parentWindow = SwingUtilities.getWindowAncestor(this);
+        JDialog dialog = new JDialog(parentWindow, "Pengaturan Tarif Parkir", Dialog.ModalityType.APPLICATION_MODAL);
+        dialog.setLayout(new BorderLayout(0, 12));
+        dialog.getContentPane().setBackground(UITheme.COLOR_BG);
+
+        // Header Panel
+        JPanel headerPanel = new JPanel(new BorderLayout());
+        headerPanel.setBackground(Color.WHITE);
+        headerPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, UITheme.COLOR_BORDER),
+                BorderFactory.createEmptyBorder(14, 20, 14, 20)
+        ));
+
+        JLabel titleLbl = new JLabel("Pengaturan Tarif Parkir", JLabel.LEFT);
+        titleLbl.setFont(UITheme.FONT_TITLE);
+        titleLbl.setForeground(UITheme.COLOR_NAVY);
+        headerPanel.add(titleLbl, BorderLayout.CENTER);
+        dialog.add(headerPanel, BorderLayout.NORTH);
+
+        // Form Center Panel
+        JPanel centerPanel = new JPanel();
+        centerPanel.setLayout(new BoxLayout(centerPanel, BoxLayout.Y_AXIS));
+        centerPanel.setOpaque(false);
+        centerPanel.setBorder(BorderFactory.createEmptyBorder(10, 20, 10, 20));
+
+        // Form Fields
+        JTextField motorFirstField = createNumberField(dfc.getFirstHourRate(VehicleType.MOTOR));
+        JTextField motorHourlyField = createNumberField(dfc.getHourlyRate(VehicleType.MOTOR));
+
+        JTextField mobilFirstField = createNumberField(dfc.getFirstHourRate(VehicleType.MOBIL));
+        JTextField mobilHourlyField = createNumberField(dfc.getHourlyRate(VehicleType.MOBIL));
+
+        JTextField trukFirstField = createNumberField(dfc.getFirstHourRate(VehicleType.TRUK));
+        JTextField trukHourlyField = createNumberField(dfc.getHourlyRate(VehicleType.TRUK));
+
+        centerPanel.add(createVehicleRateCard("Sepeda Motor", motorFirstField, motorHourlyField));
+        centerPanel.add(Box.createVerticalStrut(10));
+        centerPanel.add(createVehicleRateCard("Mobil Penumpang", mobilFirstField, mobilHourlyField));
+        centerPanel.add(Box.createVerticalStrut(10));
+        centerPanel.add(createVehicleRateCard("Truk / Bus", trukFirstField, trukHourlyField));
+
+        dialog.add(centerPanel, BorderLayout.CENTER);
+
+        // Bottom Action Panel
+        JPanel bottomPanel = new JPanel(new BorderLayout());
+        bottomPanel.setBackground(Color.WHITE);
+        bottomPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, UITheme.COLOR_BORDER),
+                BorderFactory.createEmptyBorder(12, 20, 12, 20)
+        ));
+
+        JButton resetBtn = UITheme.createSecondaryButton("Reset ke Default");
+        resetBtn.setToolTipText("Kembalikan tarif ke standar PRD (Motor: 2k/1k, Mobil: 5k/3k, Truk: 8k/5k)");
+        resetBtn.addActionListener(e -> {
+            motorFirstField.setText(String.valueOf(VehicleType.MOTOR.getFirstHourRate()));
+            motorHourlyField.setText(String.valueOf(VehicleType.MOTOR.getHourlyRate()));
+            mobilFirstField.setText(String.valueOf(VehicleType.MOBIL.getFirstHourRate()));
+            mobilHourlyField.setText(String.valueOf(VehicleType.MOBIL.getHourlyRate()));
+            trukFirstField.setText(String.valueOf(VehicleType.TRUK.getFirstHourRate()));
+            trukHourlyField.setText(String.valueOf(VehicleType.TRUK.getHourlyRate()));
+        });
+
+        JPanel rightActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        rightActions.setOpaque(false);
+
+        JButton cancelBtn = UITheme.createSecondaryButton("Batal");
+        cancelBtn.addActionListener(e -> dialog.dispose());
+
+        JButton saveBtn = UITheme.createPrimaryButton("Simpan Perubahan");
+        saveBtn.addActionListener(e -> {
+            try {
+                long mFirst = parsePositiveLong(motorFirstField.getText().trim(), "Tarif Jam Pertama Motor");
+                long mHour = parsePositiveLong(motorHourlyField.getText().trim(), "Tarif Jam Berikutnya Motor");
+                long cFirst = parsePositiveLong(mobilFirstField.getText().trim(), "Tarif Jam Pertama Mobil");
+                long cHour = parsePositiveLong(mobilHourlyField.getText().trim(), "Tarif Jam Berikutnya Mobil");
+                long tFirst = parsePositiveLong(trukFirstField.getText().trim(), "Tarif Jam Pertama Truk");
+                long tHour = parsePositiveLong(trukHourlyField.getText().trim(), "Tarif Jam Berikutnya Truk");
+
+                dfc.setRate(VehicleType.MOTOR, mFirst, mHour);
+                dfc.setRate(VehicleType.MOBIL, cFirst, cHour);
+                dfc.setRate(VehicleType.TRUK, tFirst, tHour);
+
+                updateRateLabels();
+
+                // Jika sedang ada kendaraan yang dicari di ExitPanel, perbarui kalkulasinya
+                if (verifiedPlate != null && !verifiedPlate.isBlank()) {
+                    executePreview();
+                }
+
+                dialog.dispose();
+
+                notificationLabel.setText("Tarif parkir berhasil diperbarui!");
+                notificationLabel.setForeground(UITheme.COLOR_SUCCESS);
+
+                JOptionPane.showMessageDialog(this,
+                        "Tarif parkir berhasil diperbarui dan diterapkan ke seluruh sistem.",
+                        "Pengaturan Berhasil", JOptionPane.INFORMATION_MESSAGE);
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(dialog, ex.getMessage(), "Input Tidak Valid", JOptionPane.WARNING_MESSAGE);
+            }
+        });
+
+        bottomPanel.add(resetBtn, BorderLayout.WEST);
+        rightActions.add(cancelBtn);
+        rightActions.add(saveBtn);
+        bottomPanel.add(rightActions, BorderLayout.EAST);
+
+        dialog.add(bottomPanel, BorderLayout.SOUTH);
+
+        dialog.pack();
+        dialog.setLocationRelativeTo(parentWindow);
+        dialog.setVisible(true);
+    }
+
+    private JTextField createNumberField(long initialValue) {
+        JTextField tf = new JTextField(String.valueOf(initialValue));
+        tf.setFont(UITheme.FONT_BOLD);
+        tf.setPreferredSize(new Dimension(110, 32));
+        tf.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(UITheme.COLOR_BORDER_STRONG, 1),
+                new EmptyBorder(4, 8, 4, 8)
+        ));
+        return tf;
+    }
+
+    private JPanel createVehicleRateCard(String vehicleName, JTextField firstHourField, JTextField hourlyField) {
+        JPanel card = UITheme.createCardPanel();
+        card.setLayout(new BorderLayout(0, 8));
+
+        JLabel nameLbl = new JLabel(vehicleName);
+        nameLbl.setFont(UITheme.FONT_SUBTITLE);
+        nameLbl.setForeground(UITheme.COLOR_TEXT_MAIN);
+        card.add(nameLbl, BorderLayout.NORTH);
+
+        JPanel inputsGrid = new JPanel(new GridLayout(1, 2, 16, 0));
+        inputsGrid.setOpaque(false);
+
+        JPanel fBox = new JPanel(new BorderLayout(0, 4));
+        fBox.setOpaque(false);
+        JLabel fLbl = new JLabel("Jam Pertama (Rp)");
+        fLbl.setFont(UITheme.FONT_TABLE);
+        fLbl.setForeground(UITheme.COLOR_TEXT_MUTED);
+        fBox.add(fLbl, BorderLayout.NORTH);
+        fBox.add(firstHourField, BorderLayout.CENTER);
+
+        JPanel hBox = new JPanel(new BorderLayout(0, 4));
+        hBox.setOpaque(false);
+        JLabel hLbl = new JLabel("Tiap Jam Berikutnya (Rp)");
+        hLbl.setFont(UITheme.FONT_TABLE);
+        hLbl.setForeground(UITheme.COLOR_TEXT_MUTED);
+        hBox.add(hLbl, BorderLayout.NORTH);
+        hBox.add(hourlyField, BorderLayout.CENTER);
+
+        inputsGrid.add(fBox);
+        inputsGrid.add(hBox);
+
+        card.add(inputsGrid, BorderLayout.CENTER);
+        return card;
+    }
+
+    private static long parsePositiveLong(String text, String fieldName) {
+        if (text == null || text.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " wajib diisi.");
+        }
+        try {
+            long val = Long.parseLong(text.replace(".", "").replace(",", "").trim());
+            if (val < 0) {
+                throw new IllegalArgumentException(fieldName + " tidak boleh bernilai negatif.");
+            }
+            return val;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(fieldName + " harus berupa angka yang valid.");
+        }
+    }
+
+    private static class GearIcon implements Icon {
+        private final int size;
+        private final Color color;
+
+        public GearIcon(int size, Color color) {
+            this.size = size;
+            this.color = color;
+        }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.translate(x, y);
+            g2.setColor(color);
+
+            double cx = size / 2.0;
+            double cy = size / 2.0;
+            double rOut = size / 2.0 - 0.5;
+            double rBody = size * 0.36;
+            double rHole = size * 0.18;
+            int teeth = 8;
+            double toothWidthAngle = Math.PI / teeth * 0.55;
+
+            // Gambar gigi gear
+            for (int i = 0; i < teeth; i++) {
+                double midAngle = i * (2.0 * Math.PI / teeth);
+                double a1 = midAngle - toothWidthAngle;
+                double a2 = midAngle + toothWidthAngle;
+                int[] xPoints = {
+                    (int) Math.round(cx + rBody * Math.cos(a1)),
+                    (int) Math.round(cx + rOut * Math.cos(a1)),
+                    (int) Math.round(cx + rOut * Math.cos(a2)),
+                    (int) Math.round(cx + rBody * Math.cos(a2))
+                };
+                int[] yPoints = {
+                    (int) Math.round(cy + rBody * Math.sin(a1)),
+                    (int) Math.round(cy + rOut * Math.sin(a1)),
+                    (int) Math.round(cy + rOut * Math.sin(a2)),
+                    (int) Math.round(cy + rBody * Math.sin(a2))
+                };
+                g2.fillPolygon(xPoints, yPoints, 4);
+            }
+
+            // Badan gear
+            g2.fillOval((int) Math.round(cx - rBody), (int) Math.round(cy - rBody), (int) Math.round(rBody * 2), (int) Math.round(rBody * 2));
+
+            // Lubang tengah gear
+            Color bg = (c != null && c.getParent() != null && c.getParent().getBackground() != null)
+                    ? c.getParent().getBackground() : Color.WHITE;
+            g2.setColor(bg);
+            g2.fillOval((int) Math.round(cx - rHole), (int) Math.round(cy - rHole), (int) Math.round(rHole * 2), (int) Math.round(rHole * 2));
+
+            g2.dispose();
+        }
+
+        @Override
+        public int getIconWidth() {
+            return size;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return size;
+        }
+    }
+
     private void setButtonsEnabled(boolean enabled) {
         searchButton.setEnabled(enabled);
         plateField.setEnabled(enabled);
         resetButton.setEnabled(enabled);
+        if (gearButton != null) {
+            gearButton.setEnabled(enabled);
+        }
         if (!enabled) {
             checkOutButton.setEnabled(false);
         }
